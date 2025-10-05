@@ -1,0 +1,6 @@
+PyQt6
+scapy
+pyqtgraph
+geoip2
+folium
+PyQt6-WebEngine
