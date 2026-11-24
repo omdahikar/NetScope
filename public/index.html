@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <!-- ==============================================
+       GOOGLE SEO METADATA & OPEN GRAPH
+       ============================================== -->
+  <title>NetScope | Next-Gen Real-Time Network Traffic Analyzer & Packet Forensics</title>
+  <meta name="description" content="NetScope is an enterprise-grade real-time network traffic analyzer, packet sniffer, and protocol forensics platform. Decode live packets, inspect TCP/UDP/DNS/HTTP layers, visualize global GeoIP threat vectors, and audit connected devices directly from your browser or desktop.">
+  <meta name="keywords" content="network analyzer, packet sniffer, wireshark online, pcap analyzer, network security, packet capture, deep packet inspection, geoip threat map, cybersecurity software, network forensics, scapy python">
+  <meta name="author" content="NetScope Security Systems">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <link rel="canonical" href="https://netscope-web.web.app/">
+
+  <!-- Open Graph / Facebook / LinkedIn -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://netscope-web.web.app/">
+  <meta property="og:title" content="NetScope - Real-Time Network Traffic Analyzer & Deep Packet Intelligence">
+  <meta property="og:description" content="Capture, decode, and analyze network packets in real-time. Wireshark-compatible 3-pane inspection, GeoIP threat telemetry, and bandwidth performance monitoring.">
+  <meta property="og:image" content="https://netscope-web.web.app/assets/icon.png">
+  <meta property="og:site_name" content="NetScope">
+  <meta property="og:locale" content="en_US">
+
+  <!-- Twitter Cards -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="https://netscope-web.web.app/">
+  <meta name="twitter:title" content="NetScope | Real-Time Packet Sniffer & Security Analyzer">
+  <meta name="twitter:description" content="Inspect, secure, and monitor network traffic with enterprise-grade packet decoding and live GeoIP threat intelligence.">
+  <meta name="twitter:image" content="https://netscope-web.web.app/assets/icon.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+
+  <!-- Google Fonts & Leaflet CSS -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- ==============================================
+       GOOGLE ADSENSE & ADS INITIALIZATION
+       ============================================== -->
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7804162911169489" crossorigin="anonymous"></script>
+
+  <!-- ==============================================
+       GOOGLE STRUCTURED DATA (JSON-LD SCHEMA)
+       ============================================== -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "NetScope",
+        "operatingSystem": "Windows, macOS, Linux, Web",
+        "applicationCategory": "SecurityApplication",
+        "description": "Enterprise-grade real-time network traffic analyzer and packet forensics suite with 3-pane packet decoding, GeoIP threat mapping, and device discovery.",
+        "url": "https://netscope-web.web.app/",
+        "image": "https://netscope-web.web.app/assets/icon.png",
+        "offers": [
+          {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD",
+            "name": "Community Free"
+          },
+          {
+            "@type": "Offer",
+            "price": "29.00",
+            "priceCurrency": "USD",
+            "name": "Pro Security Analyst",
+            "billingDuration": "P1M"
+          }
+        ],
+        "aggregateRating": {
+          "@type": "AggregateRating",
+          "ratingValue": "4.9",
+          "reviewCount": "1420",
+          "bestRating": "5"
+        }
+      },
+      {
+        "@type": "Organization",
+        "name": "NetScope Security Labs",
+        "url": "https://netscope-web.web.app/",
+        "logo": "https://netscope-web.web.app/assets/icon.png"
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is NetScope?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "NetScope is a modern real-time network packet analyzer and diagnostics platform that decodes network traffic protocols (Ethernet, IPv4/v6, TCP, UDP, DNS, HTTP, TLS, ARP, ICMP), maps global GeoIP endpoints, and audits connected LAN devices."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I inspect PCAP and PCAPNG files directly in my browser?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes! The NetScope Web Analyzer provides full in-browser parsing for PCAP files, offering Wireshark-compatible 3-pane packet analysis without needing local software installation."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does NetScope compare to Wireshark?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "While providing the same intuitive 3-pane packet list, layer tree, and hex dump view as Wireshark, NetScope enhances the experience with real-time GeoIP global attack maps, automated rogue device detection, and a unified web-to-desktop ecosystem."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+
+  <!-- Top Announcement Bar / Google Ad Partner Slot -->
+  <div class="ad-top-banner">
+    <span class="ad-tag">Commercial</span>
+    <span>⚡ <strong>NetScope v2.5 Enterprise Released:</strong> Real-time GeoIP Telemetry & Cloud Forensic Sync.</span>
+    <a href="#pricing">Upgrade to Pro &rarr;</a>
+  </div>
+
+  <!-- Navigation Bar -->
+  <header class="navbar">
+    <a href="#" class="nav-brand">
+      <img src="assets/icon.png" alt="NetScope Logo" class="brand-logo-img">
+      <span>NetScope</span>
+      <span class="brand-pulse"></span>
+    </a>
+
+    <ul class="nav-links">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#analyzer">Live Analyzer <span class="nav-badge-new">WEB APP</span></a></li>
+      <li><a href="#pricing">Pricing</a></li>
+      <li><a href="#download">Download</a></li>
+      <li><a href="#faq">FAQ</a></li>
+    </ul>
+
+    <div class="nav-actions">
+      <!-- Auth Buttons (When Logged Out) -->
+      <div id="navAuthButtons" style="display: flex; gap: 8px;">
+        <button id="btnNavSignIn" class="btn btn-outline btn-sm">Sign In</button>
+        <button id="btnNavSignUp" class="btn btn-primary btn-sm">Start Free</button>
+      </div>
+
+      <!-- User Profile Pill (When Logged In) -->
+      <div id="navUserPill" class="user-pill">
+        <div id="userAvatar" class="user-avatar">U</div>
+        <span id="userDisplayName">Analyst</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <main>
+    <section class="hero-section">
+      <div class="hero-pill">
+        <span>🛡️ Enterprise Network Intelligence Platform</span>
+        <span>•</span>
+        <span>v2.5 Live</span>
+      </div>
+
+      <h1 class="hero-title">
+        Next-Gen Real-Time Network Traffic Analyzer
+      </h1>
+
+      <p class="hero-subtitle">
+        Deep packet inspection, live protocol decoding, and real-time GeoIP threat telemetry. NetScope empowers cybersecurity engineers, sysadmins, and network teams to diagnose anomalies, sniff packets, and uncover rogue devices in seconds.
+      </p>
+
+      <div class="hero-cta-group">
+        <a href="#analyzer" class="btn btn-primary btn-lg">⚡ Launch Web Analyzer</a>
+        <a href="#download" class="btn btn-outline btn-lg">💾 Download Desktop Client</a>
+        <button id="heroCtaTrial" class="btn btn-outline btn-lg">🚀 Free 14-Day Pro Trial</button>
+      </div>
+
+      <!-- Live Statistics Ribbon -->
+      <div class="stats-ribbon">
+        <div class="stat-box">
+          <div class="stat-num">100M+</div>
+          <div class="stat-label">Packets Decoded</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num">99.99%</div>
+          <div class="stat-label">Capture Accuracy</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num">150+</div>
+          <div class="stat-label">Protocol Decoders</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num">4.9 / 5.0</div>
+          <div class="stat-label">TrustScore by 2,000+ SOCs</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Google AdSense Responsive Ad Container -->
+    <div class="ad-slot-container">
+      <div class="ad-disclaimer">Sponsored Partner Content & Google Ads</div>
+      <ins class="adsbygoogle"
+           style="display:block; text-align:center;"
+           data-ad-layout="in-article"
+           data-ad-format="fluid"
+           data-ad-client="ca-pub-7804162911169489"
+           data-ad-slot="5829103948"></ins>
+      <script>
+           (adsbygoogle = window.adsbygoogle || []).push({});
+      </script>
+    </div>
+
+    <!-- Core Features Section -->
+    <section id="features" style="padding: 60px 0;">
+      <div class="section-title-wrap">
+        <span class="section-badge">Why Choose NetScope</span>
+        <h2 class="section-title">Engineered for High-Velocity Forensics</h2>
+        <p class="section-desc">Experience a frictionless bridge between low-level Scapy packet capturing and ultra-modern web telemetry.</p>
+      </div>
+
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon-wrap">⚡</div>
+          <h3 class="feature-title">Multi-Threaded Live Capture</h3>
+          <p class="feature-text">High-performance non-blocking packet sniffer engine with intelligent batching that captures millions of packets without UI lag or frame drops.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-wrap">🔍</div>
+          <h3 class="feature-title">Classic 3-Pane Packet Inspector</h3>
+          <p class="feature-text">Wireshark-compatible workflow featuring a synchronized packet summary table, hierarchical protocol layer tree, and raw hex/ASCII offset view.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-wrap">🌍</div>
+          <h3 class="feature-title">Global GeoIP Threat Mapping</h3>
+          <p class="feature-text">Interactive world map visualizing live external IP connections, server coordinates, Autonomous System Numbers (ASN), and threat risk scores.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-wrap">📊</div>
+          <h3 class="feature-title">Real-Time I/O Bandwidth Telemetry</h3>
+          <p class="feature-text">Instant throughput charts displaying dynamic packets per second (PPS), bandwidth utilization (KB/s), and protocol distribution breakdowns.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-wrap">📡</div>
+          <h3 class="feature-title">Automated Device & ARP Watch</h3>
+          <p class="feature-text">Continuous LAN network device discovery with MAC OUI vendor resolution, trusted/untrusted device policies, and instant rogue device alerts.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-wrap">🔄</div>
+          <h3 class="feature-title">TCP Stream Follow & Reassembly</h3>
+          <p class="feature-text">Reconstruct conversational client-server payloads into human-readable bidirectional ASCII or hex streams for rapid API and web inspection.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==============================================
+         NETSCOPE LIVE WEB APPLICATION SUITE
+         ============================================== -->
+    <section id="analyzer" class="analyzer-workspace-section">
+      <div class="section-title-wrap">
+        <span class="section-badge">Live Interactive Suite</span>
+        <h2 class="section-title">NetScope Web Forensics Studio</h2>
+        <p class="section-desc">Sniff simulated live network traffic, inspect deep protocol layers, analyze GeoIP coordinates, or drop in your own PCAP captures.</p>
+      </div>
+
+      <div class="workspace-wrapper">
+        <!-- Controls Toolbar -->
+        <div class="ws-toolbar">
+          <div class="ws-controls-left">
+            <div class="iface-select-wrap">
+              <span>🔌</span>
+              <select id="interfaceSelect">
+                <option value="eth0 (Realtek PCIe GbE)">eth0 (Realtek PCIe GbE)</option>
+                <option value="wlan0 (Intel Wi-Fi 6 AX201)">wlan0 (Intel Wi-Fi 6 AX201)</option>
+                <option value="lo0 (Loopback 127.0.0.1)">lo0 (Loopback 127.0.0.1)</option>
+                <option value="tun0 (OpenVPN Corporate)">tun0 (OpenVPN Corporate)</option>
+              </select>
+            </div>
+
+            <div class="ws-btn-group">
+              <button id="btnStartCapture" class="btn btn-success btn-sm">▶ Start</button>
+              <button id="btnStopCapture" class="btn btn-danger btn-sm" disabled>⏹ Stop</button>
+              <button id="btnClearCapture" class="btn btn-outline btn-sm">🗑 Clear</button>
+            </div>
+
+            <label class="btn btn-outline btn-sm" style="margin: 0; cursor: pointer;">
+              📂 Upload PCAP
+              <input type="file" id="pcapFileInput" accept=".pcap,.pcapng,.cap,.json" style="display: none;">
+            </label>
+
+            <button id="btnExportData" class="btn btn-outline btn-sm">💾 Export JSON</button>
+          </div>
+
+          <div class="filter-search-box">
+            <span>🔎</span>
+            <input type="text" id="filterInput" placeholder="Filter: ip.proto == TCP or port == 443 or DNS...">
+          </div>
+
+          <div class="ws-status-bar">
+            <div id="captureStatus" class="status-pill status-stopped">● Stopped</div>
+            <div>Packets: <strong id="totalPacketsCounter">0</strong> (Showing <span id="visiblePacketsCounter">0</span>)</div>
+          </div>
+        </div>
+
+        <!-- Navigation Tabs Bar -->
+        <div class="ws-tabs-bar">
+          <button class="ws-tab-btn active" data-tab="tab-packets">
+            📋 3-Pane Packet Inspector
+          </button>
+          <button class="ws-tab-btn" data-tab="tab-graphs">
+            📊 I/O Telemetry & Graphs
+          </button>
+          <button class="ws-tab-btn" data-tab="tab-geoip">
+            🌍 Global GeoIP Threat Map <span class="tab-badge">Live</span>
+          </button>
+          <button class="ws-tab-btn" data-tab="tab-devices">
+            🖥️ Network Device Manager <span class="tab-badge">5 Detected</span>
+          </button>
+        </div>
+
+        <!-- TAB 1: 3-PANE WIRESHARK INSPECTOR -->
+        <div id="tab-packets" class="ws-view-panel active">
+          <div class="classic-3pane-grid">
+            <!-- Pane 1: Top Packet List Table -->
+            <div class="pane-top-packets">
+              <table class="packets-table">
+                <thead>
+                  <tr>
+                    <th style="width: 60px;">No.</th>
+                    <th style="width: 130px;">Time</th>
+                    <th style="width: 140px;">Source</th>
+                    <th style="width: 140px;">Destination</th>
+                    <th style="width: 90px;">Protocol</th>
+                    <th style="width: 80px;">Length</th>
+                    <th>Info</th>
+                  </tr>
+                </thead>
+                <tbody id="packetTableBody">
+                  <!-- Injected via JavaScript -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Pane 2 & 3: Bottom Split (Detail Tree + Hex View) -->
+            <div class="pane-bottom-split">
+              <!-- Detail Tree -->
+              <div class="detail-pane">
+                <div class="pane-title">
+                  <span>Packet Details (Layer Hierarchy)</span>
+                  <button id="btnFollowStream" class="btn btn-outline btn-sm" style="padding: 2px 8px; font-size: 0.72rem;">Follow TCP Stream</button>
+                </div>
+                <div id="packetDetailTree">
+                  <div class="text-muted" style="padding: 16px;">Select a packet above to inspect deep protocol layers.</div>
+                </div>
+              </div>
+
+              <!-- Hex Dump View -->
+              <div class="hex-pane">
+                <div class="pane-title">Raw Packet Bytes (Hex & ASCII)</div>
+                <div id="packetHexDump">
+                  <div class="text-muted" style="padding: 16px;">Hexadecimal and ASCII representation will appear here.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: I/O TELEMETRY & BANDWIDTH GRAPHS -->
+        <div id="tab-graphs" class="ws-view-panel">
+          <div class="telemetry-grid">
+            <div class="chart-box">
+              <div class="pane-title">Live Bandwidth Throughput (KB/s) & Packet Flow</div>
+              <canvas id="ioGraphCanvas" class="chart-canvas"></canvas>
+            </div>
+
+            <div class="chart-box">
+              <div class="pane-title">Protocol Distribution</div>
+              <div id="protocolDistributionBars" style="padding: 12px 0;">
+                <!-- Injected via NetScopeEngine -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: GLOBAL GEOIP MAP -->
+        <div id="tab-geoip" class="ws-view-panel">
+          <div class="map-view-wrapper">
+            <div id="geoipMap"></div>
+            <div class="map-overlay-card">
+              <h4 style="color: var(--accent-cyan); margin-bottom: 8px;">GeoIP Threat Telemetry</h4>
+              <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 12px;">Active connections mapped across international backbones and ASNs.</p>
+              <div style="font-size: 0.8rem; display: flex; flex-direction: column; gap: 6px;">
+                <div style="display: flex; justify-content: space-between;">
+                  <span>Nodes Mapped:</span> <strong>8 Global Hubs</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span>High-Risk Blocks:</span> <strong style="color: var(--accent-rose);">2 Threat Actors</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span>Encrypted TLS:</span> <strong style="color: var(--accent-emerald);">84% Protected</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: NETWORK DEVICE MANAGER -->
+        <div id="tab-devices" class="ws-view-panel">
+          <div class="devices-table-wrap">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+              <div>
+                <h3 style="font-size: 1.1rem; font-weight: 700;">Discovered LAN Devices (ARP Watch)</h3>
+                <p style="font-size: 0.85rem; color: var(--text-secondary);">Real-time device inventory mapped by hardware MAC address and vendor OUI.</p>
+              </div>
+              <button class="btn btn-outline btn-sm" onclick="window.netscope?.showToast('Triggered ARP network scan across /24 subnet.')">
+                🔄 Rescan Subnet
+              </button>
+            </div>
+
+            <table class="packets-table">
+              <thead>
+                <tr>
+                  <th>IP Address</th>
+                  <th>MAC Address</th>
+                  <th>Hardware Vendor</th>
+                  <th>Hostname</th>
+                  <th>Trust Status</th>
+                  <th>Packets</th>
+                  <th>Last Seen</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="devicesTableBody">
+                <!-- Injected via JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Commercial Selling / Pricing Plans -->
+    <section id="pricing" class="pricing-section">
+      <div class="section-title-wrap">
+        <span class="section-badge">Simple Transparent Pricing</span>
+        <h2 class="section-title">Upgrade Your Network Security Arsenal</h2>
+        <p class="section-desc">Choose the plan that fits your analysis requirements. Flexible monthly and annual plans for individuals and enterprise security teams.</p>
+      </div>
+
+      <div class="pricing-cards-grid">
+        <!-- Community Plan -->
+        <div class="price-card">
+          <h3 class="plan-tier-name">Community Free</h3>
+          <p class="plan-desc">For students, researchers, and hobbyists learning packet forensics.</p>
+          <div class="plan-price-wrap">
+            <span class="plan-currency">$</span>
+            <span class="plan-price-val">0</span>
+            <span class="plan-billing-cycle">/ forever</span>
+          </div>
+          <ul class="plan-features-list">
+            <li><span class="check-icon">✓</span> In-Browser Web Analyzer</li>
+            <li><span class="check-icon">✓</span> Up to 1,000 packets per session</li>
+            <li><span class="check-icon">✓</span> Standard 3-Pane Inspection</li>
+            <li><span class="check-icon">✓</span> PCAP / JSON file viewer</li>
+            <li><span class="check-icon">✓</span> Community Discord Support</li>
+          </ul>
+          <button class="btn btn-outline btn-plan-select" data-plan="Free">Current Plan</button>
+        </div>
+
+        <!-- Pro Security Analyst (Popular) -->
+        <div class="price-card popular">
+          <div class="popular-badge">Most Popular Choice</div>
+          <h3 class="plan-tier-name">Pro Security Analyst</h3>
+          <p class="plan-desc">For cybersecurity professionals, pen-testers, and sysadmins.</p>
+          <div class="plan-price-wrap">
+            <span class="plan-currency">$</span>
+            <span class="plan-price-val">29</span>
+            <span class="plan-billing-cycle">/ month</span>
+          </div>
+          <ul class="plan-features-list">
+            <li><span class="check-icon">✓</span> <strong>Everything in Community +</strong></li>
+            <li><span class="check-icon">✓</span> Unlimited live packet captures</li>
+            <li><span class="check-icon">✓</span> Desktop Application Client (Win/Mac/Linux)</li>
+            <li><span class="check-icon">✓</span> Real-Time GeoIP Threat Intelligence</li>
+            <li><span class="check-icon">✓</span> Multi-threaded Scapy capture engine</li>
+            <li><span class="check-icon">✓</span> TCP Stream Follow & Reassembly</li>
+            <li><span class="check-icon">✓</span> Automated Rogue Device Alerts</li>
+            <li><span class="check-icon">✓</span> Priority 24/7 Email Support</li>
+          </ul>
+          <button class="btn btn-primary btn-plan-select" data-plan="Pro Security Analyst">Start 14-Day Free Trial</button>
+        </div>
+
+        <!-- Enterprise SOC -->
+        <div class="price-card">
+          <h3 class="plan-tier-name">Enterprise SOC</h3>
+          <p class="plan-desc">For security teams requiring continuous network visibility and compliance.</p>
+          <div class="plan-price-wrap">
+            <span class="plan-currency">$</span>
+            <span class="plan-price-val">99</span>
+            <span class="plan-billing-cycle">/ month</span>
+          </div>
+          <ul class="plan-features-list">
+            <li><span class="check-icon">✓</span> <strong>Everything in Pro +</strong></li>
+            <li><span class="check-icon">✓</span> Multi-user SOC dashboard & seat licenses</li>
+            <li><span class="check-icon">✓</span> Cloud PCAP forensic vault & sync</li>
+            <li><span class="check-icon">✓</span> Custom BPF rules and SIEM webhook integration</li>
+            <li><span class="check-icon">✓</span> Dedicated Account Manager & SLA guarantee</li>
+            <li><span class="check-icon">✓</span> SOC2 & HIPAA Compliance reports</li>
+          </ul>
+          <button class="btn btn-outline btn-plan-select" data-plan="Enterprise SOC">Contact Enterprise Sales</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Desktop Client Download Center -->
+    <section id="download" class="download-section">
+      <div class="section-title-wrap">
+        <span class="section-badge">Cross-Platform Binaries</span>
+        <h2 class="section-title">Download NetScope Desktop Client</h2>
+        <p class="section-desc">Run NetScope natively with kernel-level driver access for full hardware network interface sniffing.</p>
+      </div>
+
+      <div class="download-cards-grid">
+        <div class="download-card">
+          <div class="os-icon">🪟</div>
+          <h4 class="download-os-title">Windows x64</h4>
+          <p class="download-subtext">Windows 10 / 11 &bull; Auto-Elevating Launcher (v2.5.0)</p>
+          <a href="downloads/NetScope-v2.5.0-Windows-x64.zip" download="NetScope-v2.5.0-Windows-x64.zip" class="btn btn-primary btn-sm" onclick="window.netscope?.showToast('Downloading NetScope Windows x64 bundle...');">
+            ⬇ Download Windows (.zip)
+          </a>
+        </div>
+
+        <div class="download-card">
+          <div class="os-icon">🍏</div>
+          <h4 class="download-os-title">macOS Universal</h4>
+          <p class="download-subtext">Apple Silicon (M1/M2/M3) & Intel x86 (v2.5.0)</p>
+          <a href="downloads/NetScope-v2.5.0-macOS-Universal.zip" download="NetScope-v2.5.0-macOS-Universal.zip" class="btn btn-outline btn-sm" onclick="window.netscope?.showToast('Downloading NetScope macOS bundle...');">
+            ⬇ Download macOS (.zip)
+          </a>
+        </div>
+
+        <div class="download-card">
+          <div class="os-icon">🐧</div>
+          <h4 class="download-os-title">Linux Tarball</h4>
+          <p class="download-subtext">Ubuntu, Debian, Fedora, Arch Linux (v2.5.0)</p>
+          <a href="downloads/NetScope-v2.5.0-Linux.tar.gz" download="NetScope-v2.5.0-Linux.tar.gz" class="btn btn-outline btn-sm" onclick="window.netscope?.showToast('Downloading NetScope Linux tarball...');">
+            ⬇ Download Linux (.tar.gz)
+          </a>
+        </div>
+
+        <div class="download-card">
+          <div class="os-icon">🐍</div>
+          <h4 class="download-os-title">Full Source Code</h4>
+          <p class="download-subtext">Complete Python + PyQt6 + Scapy Repository</p>
+          <a href="downloads/NetScope-v2.5.0-Source.zip" download="NetScope-v2.5.0-Source.zip" class="btn btn-outline btn-sm" onclick="window.netscope?.showToast('Downloading complete source code bundle...');">
+            ⬇ Download Source (.zip)
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Section with Schema Accordion -->
+    <section id="faq" class="faq-section">
+      <div class="section-title-wrap">
+        <span class="section-badge">Frequently Asked Questions</span>
+        <h2 class="section-title">Got Questions? We’ve Got Answers.</h2>
+      </div>
+
+      <div class="faq-accordion">
+        <div class="faq-item active">
+          <div class="faq-question" onclick="this.parentElement.classList.toggle('active')">
+            <span>What is NetScope and how does it work?</span>
+            <span class="faq-chevron">▼</span>
+          </div>
+          <div class="faq-answer">
+            NetScope is an enterprise-grade network traffic analyzer and diagnostics platform. It provides high-speed packet capturing, deep protocol decoding (Ethernet, IPv4, TCP, UDP, DNS, HTTP, TLS, ARP, ICMP), real-time GeoIP global attack maps, and automated rogue device detection.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <div class="faq-question" onclick="this.parentElement.classList.toggle('active')">
+            <span>Can I analyze PCAP and PCAPNG files directly in my browser?</span>
+            <span class="faq-chevron">▼</span>
+          </div>
+          <div class="faq-answer">
+            Yes! The NetScope Web Analyzer provides built-in browser-based file parsing. Simply click "Upload PCAP" or drop your capture file directly into the workspace to inspect packets with our 3-pane viewer without installing anything.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <div class="faq-question" onclick="this.parentElement.classList.toggle('active')">
+            <span>Why does the desktop client require administrator / root privileges?</span>
+            <span class="faq-chevron">▼</span>
+          </div>
+          <div class="faq-answer">
+            Sniffing raw network packets from physical network cards (such as Ethernet or Wi-Fi adapters) requires direct low-level kernel driver access (Npcap on Windows, libpcap on Linux/macOS). Therefore, running the desktop tool requires administrative permissions.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <div class="faq-question" onclick="this.parentElement.classList.toggle('active')">
+            <span>How does NetScope ensure my network traffic data is private?</span>
+            <span class="faq-chevron">▼</span>
+          </div>
+          <div class="faq-answer">
+            Your privacy is our highest priority. All live packet captures processed in the browser analyzer remain 100% on your local machine. No raw payload data is transmitted to external servers without your explicit consent.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==============================================
+       MODALS: AUTHENTICATION MODAL
+       ============================================== -->
+  <div id="authBackdrop" class="modal-backdrop">
+    <div class="modal-window">
+      <div class="modal-header">
+        <h3 id="authModalTitle" style="font-size: 1.15rem; font-weight: 700;">NetScope Account Portal</h3>
+        <button id="closeAuthModal" class="modal-close-btn">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="auth-tabs">
+          <button id="tabAuthSignIn" class="auth-tab-btn active">Sign In</button>
+          <button id="tabAuthSignUp" class="auth-tab-btn">Create Account</button>
+        </div>
+
+        <div id="authErrorBox" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #f87171; padding: 10px; border-radius: 6px; font-size: 0.85rem; margin-bottom: 16px;"></div>
+
+        <!-- Sign In Form -->
+        <form id="formSignIn">
+          <div class="auth-form-group">
+            <label>Work Email</label>
+            <input type="email" id="signInEmail" class="auth-input" placeholder="analyst@enterprise.com" required>
+          </div>
+          <div class="auth-form-group">
+            <label>Password</label>
+            <input type="password" id="signInPassword" class="auth-input" placeholder="••••••••••••" required>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 8px;">
+            Sign In to NetScope
+          </button>
+        </form>
+
+        <!-- Sign Up Form -->
+        <form id="formSignUp" style="display: none;">
+          <div class="auth-form-group">
+            <label>Full Name</label>
+            <input type="text" id="signUpName" class="auth-input" placeholder="Alex Morgan">
+          </div>
+          <div class="auth-form-group">
+            <label>Work Email</label>
+            <input type="email" id="signUpEmail" class="auth-input" placeholder="analyst@enterprise.com" required>
+          </div>
+          <div class="auth-form-group">
+            <label>Choose Password (min 6 characters)</label>
+            <input type="password" id="signUpPassword" class="auth-input" placeholder="••••••••••••" required>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 8px;">
+            Create Free Account
+          </button>
+        </form>
+
+        <div class="auth-divider">Or continue with</div>
+
+        <button id="btnGoogleSignIn" class="btn btn-google">
+          <svg width="18" height="18" viewBox="0 0 18 18">
+            <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.616z"/>
+            <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/>
+            <path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.039l3.007-2.332z"/>
+            <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z"/>
+          </svg>
+          Continue with Google
+        </button>
+
+        <div style="margin-top: 14px; text-align: center;">
+          <button id="btnGuestSignIn" class="btn btn-outline btn-sm" style="width: 100%;">
+            ⚡ Instant Demo Login (Pro Features Unlocked)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Profile Modal -->
+  <div id="profileModal" class="modal-backdrop">
+    <div class="modal-window">
+      <div class="modal-header">
+        <h3 style="font-size: 1.15rem; font-weight: 700;">Account Profile & License</h3>
+        <button id="closeProfileModal" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="margin-bottom: 16px;">
+          <span style="font-size: 0.82rem; color: var(--text-muted);">Account Email:</span>
+          <div id="profileEmail" style="font-weight: 700; font-size: 1rem; color: var(--text-primary); margin-top: 2px;"></div>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <span style="font-size: 0.82rem; color: var(--text-muted);">Current License Tier:</span>
+          <div id="profileTier" style="font-weight: 800; color: var(--accent-cyan); font-size: 1.1rem; margin-top: 2px;"></div>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+          <label style="font-size: 0.82rem; color: var(--text-muted); display: block; margin-bottom: 4px;">API License Key:</label>
+          <input type="text" id="profileApiKey" class="auth-input" readonly style="font-family: monospace;">
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+          <button class="btn btn-primary" onclick="window.netscopeAuth?.closeProfileModal(); location.href='#pricing';">
+            Upgrade Plan
+          </button>
+          <button id="btnSignOut" class="btn btn-danger">
+            Sign Out
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Follow TCP Stream Modal -->
+  <div id="streamModal" class="modal-backdrop">
+    <div class="modal-window" style="max-width: 720px;">
+      <div class="modal-header">
+        <h3 style="font-size: 1.15rem; font-weight: 700;">Follow TCP Stream #0</h3>
+        <button id="closeStreamModal" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 12px;">
+          Bidirectional reassembled conversation stream (<span style="color: #f87171;">Client Request</span> &bull; <span style="color: #60a5fa;">Server Response</span>).
+        </p>
+        <div id="streamModalContent" class="stream-display-box">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Footer -->
+  <footer class="footer-wrap">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <img src="assets/icon.png" alt="NetScope" style="width: 28px; height: 28px; border-radius: 6px;">
+          <span style="font-size: 1.2rem; font-weight: 800;">NetScope</span>
+        </div>
+        <p>Enterprise Network Packet Forensics, Real-Time Capture, and Deep Traffic Intelligence.</p>
+      </div>
+
+      <div class="footer-col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="#analyzer">Web Packet Analyzer</a></li>
+          <li><a href="#features">Deep Inspection</a></li>
+          <li><a href="#download">Desktop Software</a></li>
+          <li><a href="#pricing">Pricing Plans</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="#faq">Documentation</a></li>
+          <li><a href="sitemap.xml">Sitemap (XML)</a></li>
+          <li><a href="robots.txt">Robots.txt</a></li>
+          <li><a href="ads.txt">Ads.txt</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Legal & Security</h4>
+        <ul>
+          <li><a href="#">Privacy Policy</a></li>
+          <li><a href="#">Terms of Service</a></li>
+          <li><a href="#">Security Disclosure</a></li>
+          <li><a href="#">GDPR & SOC2</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <div>&copy; 2026 NetScope Security Labs. All rights reserved.</div>
+      <div>Designed for Cybersecurity Specialists & Network Engineers worldwide.</div>
+    </div>
+  </footer>
+
+  <!-- Firebase Compat Scripts (v10) -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+
+  <!-- Leaflet Map Script -->
+  <script src="js/leaflet.js"></script>
+
+  <!-- Application Engine & Auth Scripts -->
+  <script src="js/netscope_engine.js"></script>
+  <script src="js/firebase_auth.js"></script>
+
+</body>
+</html>

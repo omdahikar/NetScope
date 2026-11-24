@@ -18,7 +18,7 @@ class TestParser(unittest.TestCase):
         self.assertEqual(summary['source'], '192.168.1.1')
         self.assertEqual(summary['destination'], '8.8.8.8')
         self.assertEqual(summary['protocol'], 'TCP')
-        self.assertEqual(summary['info'], '12345 -> 443')
+        self.assertEqual(summary['info'], '12345 -> 443 [S]')
 
     def test_parse_packet_layers(self):
         """Test if the layers are correctly identified."""

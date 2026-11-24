@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "first-project-1f568"
+  },
+  "targets": {
+    "first-project-1f568": {
+      "hosting": {
+        "netscope": [
+          "netscope-web"
+        ]
+      }
+    }
+  }
+}

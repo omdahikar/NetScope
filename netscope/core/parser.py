@@ -29,7 +29,7 @@ def parse_packet(packet) -> dict | None:
         # --- Protocol Specific Info ---
         if TCP in packet:
             # --- MODIFICATION: Add TCP Flags to the info string ---
-            flags = packet[TCP].flags.flagrepr() # Gets flags as a string like 'S' or 'SA'
+            flags = str(packet[TCP].flags) # Gets flags as a string like 'S' or 'SA'
             proto_info = f"{packet[TCP].sport} -> {packet[TCP].dport} [{flags}]"
 
             # Check for HTTP traffic and extract more detail

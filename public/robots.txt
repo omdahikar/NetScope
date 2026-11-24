@@ -1,0 +1,13 @@
+# NetScope Robots.txt for Google and search crawlers
+User-agent: *
+Allow: /
+
+# Googlebot specific directives
+User-agent: Googlebot
+Allow: /
+User-agent: Googlebot-Image
+Allow: /assets/
+
+# Host and Sitemap
+Host: https://netscope-web.web.app
+Sitemap: https://netscope-web.web.app/sitemap.xml
