@@ -38,6 +38,7 @@ class MainWindow(QMainWindow):
         self.graph_window = None
         self.map_window = None
         self.mapped_ips = set()
+        self.mapped_edges = set()
 
         self.create_toolbar()
         self.setup_central_widget()
@@ -139,40 +140,83 @@ class MainWindow(QMainWindow):
             if self.graph_window and self.graph_window.isVisible():
                 self.graph_window.add_packets(processed_packets)
             if self.map_window and self.map_window.isVisible():
-                mode = self.map_window.mode_combo.currentText()
-                for _, parsed_data in processed_packets:
-                    ips_to_check = set()
-                    if mode == "Destinations Only": ips_to_check.add(parsed_data['summary'].get('destination'))
-                    elif mode == "Sources Only": ips_to_check.add(parsed_data['summary'].get('source'))
-                    else:
-                        ips_to_check.add(parsed_data['summary'].get('source'))
-                        ips_to_check.add(parsed_data['summary'].get('destination'))
-                    for ip in ips_to_check:
-                        if ip and ip not in self.mapped_ips:
-                            location = geoip_lookup.get_location(ip)
-                            if location:
-                                self.mapped_ips.add(ip)
-                                popup = f"<b>{ip}</b><br>{location['city']}, {location['country']}"
-                                self.map_window.add_marker(location['lat'], location['lon'], popup)
+                self._plot_packets_on_map(processed_packets)
+
+    def _plot_packets_on_map(self, packet_list):
+        if not (self.map_window and self.map_window.isVisible()):
+            return
+        mode = self.map_window.mode_combo.currentText()
+        for _, parsed_data in packet_list:
+            summary = parsed_data.get('summary', {})
+            src_ip = summary.get('source')
+            dst_ip = summary.get('destination')
+
+            checks = []
+            if mode == "Destinations Only":
+                checks = [(dst_ip, "dst")]
+            elif mode == "Sources Only":
+                checks = [(src_ip, "src")]
+            else:
+                checks = [(src_ip, "src"), (dst_ip, "dst")]
+
+            src_loc = geoip_lookup.get_location(src_ip) if src_ip else None
+            dst_loc = geoip_lookup.get_location(dst_ip) if dst_ip else None
+
+            for ip, role in checks:
+                if ip and ip not in self.mapped_ips:
+                    location = src_loc if ip == src_ip else dst_loc
+                    if location is None:
+                        location = geoip_lookup.get_location(ip)
+                    if location:
+                        self.mapped_ips.add(ip)
+                        role_label = "Source IP" if role == "src" else "Destination IP"
+                        city = location.get('city') or 'Unknown'
+                        country = location.get('country') or 'Unknown'
+                        popup = f"<b>{ip}</b> ({role_label})<br>{city}, {country}"
+                        self.map_window.add_marker(location['lat'], location['lon'], popup, role)
+
+            if mode == "Both" and src_loc and dst_loc and src_ip != dst_ip:
+                edge = (src_ip, dst_ip)
+                if edge not in self.mapped_edges:
+                    self.mapped_edges.add(edge)
+                    self.map_window.add_connection(src_loc['lat'], src_loc['lon'], dst_loc['lat'], dst_loc['lon'])
 
     def clear_capture(self):
         self.packet_list_view.clear_packets()
         self.packet_detail_view.clear_details()
         self.packet_bytes_view.clear_bytes()
         self.mapped_ips.clear()
+        self.mapped_edges.clear()
+        if self.graph_window:
+            self.graph_window.clear_graph()
+        if self.map_window and self.map_window.isVisible():
+            self.map_window.clear_map()
         self.device_list_view.clear_devices()
         self.device_manager.clear_session()
 
     def show_graph(self):
-        if not self.graph_window or not self.graph_window.isVisible(): self.graph_window = GraphWindow(self)
+        if not self.graph_window or not self.graph_window.isVisible():
+            self.graph_window = GraphWindow(self)
         self.graph_window.show()
+
     def show_map(self):
         if not self.map_window or not self.map_window.isVisible():
             self.map_window = MapWindow(self)
             self.map_window.mode_changed.connect(self.on_map_mode_changed)
+            self.map_window.map_initialized.connect(self._replot_all_on_map)
         self.map_window.show()
+        if self.map_window.map_ready:
+            self._replot_all_on_map()
+
     def on_map_mode_changed(self):
         self.mapped_ips.clear()
+        self.mapped_edges.clear()
+
+    def _replot_all_on_map(self):
+        self.mapped_ips.clear()
+        self.mapped_edges.clear()
+        if self.packet_list_view.all_packets:
+            self._plot_packets_on_map(self.packet_list_view.all_packets)
     def handle_follow_stream(self, packet_index):
         # (Follow stream logic...)
         if not (0 <= packet_index < len(self.packet_list_view.all_packets)): return

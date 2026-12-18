@@ -71,6 +71,14 @@ class GraphWindow(QDialog):
 
         self.plot_data.setData(list(self.x_data), list(self.y_data))
 
+    def clear_graph(self):
+        """Resets the graph data for a new capture session."""
+        self.packet_timestamps.clear()
+        self.x_data.clear()
+        self.y_data.clear()
+        self.start_time = time.time()
+        self.plot_data.setData([], [])
+
     def closeEvent(self, event):
         """Ensure the timer stops when the window is closed."""
         self.timer.stop()

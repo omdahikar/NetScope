@@ -204,17 +204,20 @@ class PacketListView(QTableView):
         packet_data = self.get_packet_data(index)
         protocol = packet_data['summary'].get('protocol', '')
         
-        if protocol in ["TCP", "HTTP", "HTTPS", "TLS"]:
+        if protocol in ["TCP", "HTTP", "HTTPS", "TLS"] or (
+            self.get_raw_packet_for_displayed_index(index.row()) and
+            self.get_raw_packet_for_displayed_index(index.row()).haslayer("TCP")
+        ):
             follow_action = QAction("Follow TCP Stream", self)
             raw_packet_obj = self.get_raw_packet_for_displayed_index(index.row())
             if raw_packet_obj:
-                try:
-                    master_index = self.all_packets.index((raw_packet_obj, packet_data))
+                master_index = next(
+                    (i for i, (r, p) in enumerate(self.all_packets) if r is raw_packet_obj and p is packet_data),
+                    None
+                )
+                if master_index is not None:
                     follow_action.triggered.connect(lambda: self.follow_stream_requested.emit(master_index))
                     menu.addAction(follow_action)
-                except ValueError:
-                    # This can happen if the lists are out of sync, just ignore
-                    pass
         menu.exec(event.globalPos())
 
     def get_raw_packet_for_displayed_index(self, displayed_row_index):

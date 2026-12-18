@@ -1,10 +1,20 @@
 """
 Parses Scapy packet objects into a more structured and GUI-friendly format.
-This version adds TCP flag display and more detailed HTTP info.
+Supports Ethernet, ARP, IPv4, IPv6, TCP, UDP, DNS, HTTP requests/responses, and ICMP.
 """
 import datetime
-from scapy.all import Ether, IP, TCP, UDP, DNS, ICMP, ARP, Raw
+from scapy.all import Ether, IP, TCP, UDP, DNS, DNSQR, ICMP, ARP, Raw
+from scapy.layers.inet6 import IPv6
 from scapy.layers.http import HTTP, HTTPRequest, HTTPResponse
+
+
+def _decode_bytes(val, default=""):
+    if val is None:
+        return default
+    if isinstance(val, bytes):
+        return val.decode("utf-8", errors="replace")
+    return str(val)
+
 
 def parse_packet(packet) -> dict | None:
     try:
@@ -21,33 +31,62 @@ def parse_packet(packet) -> dict | None:
             proto_num = packet[IP].proto
             proto_map = {1: 'ICMP', 6: 'TCP', 17: 'UDP'}
             proto = proto_map.get(proto_num, str(proto_num))
+        elif IPv6 in packet:
+            src_ip = packet[IPv6].src
+            dst_ip = packet[IPv6].dst
+            nh = packet[IPv6].nh
+            proto_map = {6: 'TCP', 17: 'UDP', 58: 'ICMPv6'}
+            proto = proto_map.get(nh, 'IPv6')
         elif ARP in packet:
-             src_ip = packet[ARP].psrc
-             dst_ip = packet[ARP].pdst
-             proto = "ARP"
+            src_ip = packet[ARP].psrc
+            dst_ip = packet[ARP].pdst
+            proto = "ARP"
+            op = packet[ARP].op
+            if op == 1:
+                proto_info = f"Who has {packet[ARP].pdst}? Tell {packet[ARP].psrc}"
+            elif op == 2:
+                proto_info = f"{packet[ARP].psrc} is at {packet[ARP].hwsrc}"
+            else:
+                proto_info = f"ARP op={op}"
+        elif Ether in packet:
+            src_ip = packet[Ether].src
+            dst_ip = packet[Ether].dst
+            proto = "Ethernet"
 
         # --- Protocol Specific Info ---
         if TCP in packet:
-            # --- MODIFICATION: Add TCP Flags to the info string ---
-            flags = str(packet[TCP].flags) # Gets flags as a string like 'S' or 'SA'
+            flags = str(packet[TCP].flags)
             proto_info = f"{packet[TCP].sport} -> {packet[TCP].dport} [{flags}]"
 
-            # Check for HTTP traffic and extract more detail
-            if (packet[TCP].sport == 80 or packet[TCP].dport == 80) and Raw in packet:
+            # Check for HTTP traffic and extract method/host/path or status
+            if (packet[TCP].sport == 80 or packet[TCP].dport == 80 or Raw in packet) and bytes(packet[TCP].payload):
                 try:
-                    http_layer = HTTP(packet[TCP].payload)
-                    if isinstance(http_layer, HTTPRequest):
-                        proto = "HTTP"
-                        # Show the HTTP method and host in the info column
-                        host = http_layer.Host.decode() if http_layer.Host else ''
-                        path = http_layer.Path.decode() if http_layer.Path else '/'
-                        proto_info = f"GET {host}{path}"
+                    raw_payload = bytes(packet[TCP].payload)
+                    if raw_payload.startswith((b"GET ", b"POST ", b"PUT ", b"DELETE ", b"HEAD ", b"OPTIONS ", b"PATCH ", b"HTTP/")):
+                        http_layer = HTTP(raw_payload)
+                        if http_layer.haslayer(HTTPRequest):
+                            req = http_layer[HTTPRequest]
+                            proto = "HTTP"
+                            method = _decode_bytes(req.Method, "GET")
+                            host = _decode_bytes(req.Host, "")
+                            path = _decode_bytes(req.Path, "/")
+                            proto_info = f"{method} {host}{path}"
+                        elif http_layer.haslayer(HTTPResponse):
+                            resp = http_layer[HTTPResponse]
+                            proto = "HTTP"
+                            code = _decode_bytes(resp.Status_Code, "200")
+                            reason = _decode_bytes(resp.Reason_Phrase, "OK")
+                            proto_info = f"HTTP {code} {reason}"
                 except Exception:
                     pass
         elif UDP in packet:
             proto_info = f"{packet[UDP].sport} -> {packet[UDP].dport}"
             if DNS in packet:
                 proto = "DNS"
+                if packet.haslayer(DNSQR):
+                    qname = _decode_bytes(packet[DNSQR].qname, "").rstrip(".")
+                    prefix = "Query" if packet[DNS].qr == 0 else "Response"
+                    proto_info = f"DNS {prefix}: {qname}"
         elif ICMP in packet:
             proto_info = f"Type: {packet[ICMP].type} Code: {packet[ICMP].code}"
 
@@ -75,7 +114,7 @@ def parse_packet(packet) -> dict | None:
             layers.append(layer_info)
             counter += 1
 
-        return { "summary": summary_dict, "layers": layers, "raw": bytes(packet) }
+        return {"summary": summary_dict, "layers": layers, "raw": bytes(packet)}
 
     except Exception as e:
         print(f"[Parser Error] Could not parse packet: {e}")

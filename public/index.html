@@ -307,13 +307,27 @@
 
           <div class="filter-search-box">
             <span>🔎</span>
-            <input type="text" id="filterInput" placeholder="Filter: ip.proto == TCP or port == 443 or DNS...">
+            <input type="text" id="filterInput" placeholder="Filter: tcp, ip.addr == 8.8.8.8, port == 443, length > 500">
           </div>
 
           <div class="ws-status-bar">
             <div id="captureStatus" class="status-pill status-stopped">● Stopped</div>
             <div>Packets: <strong id="totalPacketsCounter">0</strong> (Showing <span id="visiblePacketsCounter">0</span>)</div>
           </div>
+        </div>
+
+        <!-- Quick Filter Presets Bar -->
+        <div class="quick-filters-bar">
+          <span class="quick-filter-label">Quick Filters:</span>
+          <button class="filter-chip active" data-filter="">All</button>
+          <button class="filter-chip" data-filter="tcp">TCP</button>
+          <button class="filter-chip" data-filter="dns">DNS</button>
+          <button class="filter-chip" data-filter="http">HTTP</button>
+          <button class="filter-chip" data-filter="tls">TLS</button>
+          <button class="filter-chip" data-filter="arp">ARP</button>
+          <button class="filter-chip" data-filter="icmp">ICMP</button>
+          <button class="filter-chip" data-filter="port == 443">port == 443</button>
+          <button class="filter-chip" data-filter="ip.addr == 8.8.8.8">ip.addr == 8.8.8.8</button>
         </div>
 
         <!-- Navigation Tabs Bar -->
@@ -325,10 +339,10 @@
             📊 I/O Telemetry & Graphs
           </button>
           <button class="ws-tab-btn" data-tab="tab-geoip">
-            🌍 Global GeoIP Threat Map <span class="tab-badge">Live</span>
+            🌍 Global GeoIP Threat Map <span id="mapTabBadge" class="tab-badge">Live</span>
           </button>
           <button class="ws-tab-btn" data-tab="tab-devices">
-            🖥️ Network Device Manager <span class="tab-badge">5 Detected</span>
+            🖥️ Network Device Manager <span id="devicesTabBadge" class="tab-badge">5 Detected</span>
           </button>
         </div>
 
@@ -383,8 +397,15 @@
         <div id="tab-graphs" class="ws-view-panel">
           <div class="telemetry-grid">
             <div class="chart-box">
-              <div class="pane-title">Live Bandwidth Throughput (KB/s) & Packet Flow</div>
+              <div class="pane-title">
+                <span>Live Bandwidth Throughput (KB/s) &amp; Packet Rate (PPS)</span>
+                <span id="ioGraphStatsSummary" style="font-family: monospace; color: var(--accent-cyan);">0.0 KB/s &bull; 0 PPS</span>
+              </div>
               <canvas id="ioGraphCanvas" class="chart-canvas"></canvas>
+              <div style="display: flex; gap: 18px; margin-top: 10px; font-size: 0.78rem; color: var(--text-secondary);">
+                <span class="legend-item"><span class="legend-dot" style="background: #00f0ff; box-shadow: 0 0 8px #00f0ff;"></span> Throughput (KB/s)</span>
+                <span class="legend-item"><span class="legend-dot" style="background: #a78bfa; box-shadow: 0 0 8px #a78bfa;"></span> Packets / Sec (PPS)</span>
+              </div>
             </div>
 
             <div class="chart-box">
@@ -398,21 +419,55 @@
 
         <!-- TAB 3: GLOBAL GEOIP MAP -->
         <div id="tab-geoip" class="ws-view-panel">
+          <div class="map-controls-bar">
+            <div class="map-filter-group">
+              <label for="mapIpFilterMode" style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary);">Map Filter:</label>
+              <select id="mapIpFilterMode" class="map-filter-select">
+                <option value="both" selected>Both (All Src IP &amp; Dst IP)</option>
+                <option value="src">Sources Only (Src IP)</option>
+                <option value="dst">Destinations Only (Dst IP)</option>
+              </select>
+
+              <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--text-secondary); cursor: pointer;">
+                <input type="checkbox" id="mapShowFlows" checked style="accent-color: var(--accent-cyan);">
+                Show Src &rarr; Dst Connections
+              </label>
+
+              <button id="btnMapFitBounds" class="btn btn-outline btn-sm">🎯 Fit All IPs</button>
+            </div>
+
+            <div class="map-legend">
+              <span class="legend-item"><span class="legend-dot dot-src"></span> Source IP</span>
+              <span class="legend-item"><span class="legend-dot dot-dst"></span> Destination IP</span>
+              <span class="legend-item"><span class="legend-dot dot-both"></span> Both (Src &amp; Dst)</span>
+              <span class="legend-item"><span class="legend-dot dot-threat"></span> High/Critical Threat</span>
+            </div>
+          </div>
+
           <div class="map-view-wrapper">
             <div id="geoipMap"></div>
             <div class="map-overlay-card">
-              <h4 style="color: var(--accent-cyan); margin-bottom: 8px;">GeoIP Threat Telemetry</h4>
-              <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 12px;">Active connections mapped across international backbones and ASNs.</p>
-              <div style="font-size: 0.8rem; display: flex; flex-direction: column; gap: 6px;">
+              <h4 style="color: var(--accent-cyan); margin-bottom: 6px;">GeoIP Src &amp; Dst Telemetry</h4>
+              <p style="font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 10px;">Live pins and traffic arcs plotted from every captured packet's Source &amp; Destination IP.</p>
+              <div style="font-size: 0.78rem; display: flex; flex-direction: column; gap: 5px;">
                 <div style="display: flex; justify-content: space-between;">
-                  <span>Nodes Mapped:</span> <strong>8 Global Hubs</strong>
+                  <span>Total Mapped IPs:</span> <strong id="mapTotalIpsCount">0 IPs</strong>
                 </div>
                 <div style="display: flex; justify-content: space-between;">
-                  <span>High-Risk Blocks:</span> <strong style="color: var(--accent-rose);">2 Threat Actors</strong>
+                  <span>Source IPs:</span> <strong id="mapSrcIpsCount" style="color: #60a5fa;">0</strong>
                 </div>
                 <div style="display: flex; justify-content: space-between;">
-                  <span>Encrypted TLS:</span> <strong style="color: var(--accent-emerald);">84% Protected</strong>
+                  <span>Destination IPs:</span> <strong id="mapDstIpsCount" style="color: #fbbf24;">0</strong>
                 </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span>Src &rarr; Dst Flows:</span> <strong id="mapFlowCount" style="color: var(--accent-cyan);">0</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span>Threat Alerts:</span> <strong id="mapThreatCount" style="color: var(--accent-rose);">0</strong>
+                </div>
+              </div>
+              <div id="mapIpDirectoryList" class="map-ip-list">
+                <!-- Populated dynamically with every mapped Src/Dst IP -->
               </div>
             </div>
           </div>
@@ -424,9 +479,9 @@
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
               <div>
                 <h3 style="font-size: 1.1rem; font-weight: 700;">Discovered LAN Devices (ARP Watch)</h3>
-                <p style="font-size: 0.85rem; color: var(--text-secondary);">Real-time device inventory mapped by hardware MAC address and vendor OUI.</p>
+                <p style="font-size: 0.85rem; color: var(--text-secondary);">Real-time device inventory dynamically updated from captured Src/Dst LAN traffic and MAC OUI vendors.</p>
               </div>
-              <button class="btn btn-outline btn-sm" onclick="window.netscope?.showToast('Triggered ARP network scan across /24 subnet.')">
+              <button id="btnRescanDevices" class="btn btn-outline btn-sm">
                 🔄 Rescan Subnet
               </button>
             </div>
@@ -734,15 +789,21 @@
 
   <!-- Follow TCP Stream Modal -->
   <div id="streamModal" class="modal-backdrop">
-    <div class="modal-window" style="max-width: 720px;">
+    <div class="modal-window" style="max-width: 760px;">
       <div class="modal-header">
-        <h3 style="font-size: 1.15rem; font-weight: 700;">Follow TCP Stream #0</h3>
+        <h3 id="streamModalTitle" style="font-size: 1.15rem; font-weight: 700;">Follow TCP Stream</h3>
         <button id="closeStreamModal" class="modal-close-btn">&times;</button>
       </div>
       <div class="modal-body">
-        <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 12px;">
-          Bidirectional reassembled conversation stream (<span style="color: #f87171;">Client Request</span> &bull; <span style="color: #60a5fa;">Server Response</span>).
-        </p>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+          <p id="streamModalStats" style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">
+            Bidirectional reassembled conversation stream (<span style="color: #f87171;">Client</span> &bull; <span style="color: #60a5fa;">Server</span>).
+          </p>
+          <div style="display: flex; gap: 6px;">
+            <button id="btnStreamAscii" class="btn btn-primary btn-sm">ASCII</button>
+            <button id="btnStreamHex" class="btn btn-outline btn-sm">Hex Dump</button>
+          </div>
+        </div>
         <div id="streamModalContent" class="stream-display-box">
           <!-- Populated by JS -->
         </div>

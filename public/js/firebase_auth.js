@@ -102,7 +102,18 @@ class NetScopeAuth {
     // User Profile Pill click
     document.getElementById("navUserPill")?.addEventListener("click", () => this.openProfileModal());
     document.getElementById("closeProfileModal")?.addEventListener("click", () => this.closeProfileModal());
+    document.getElementById("profileModal")?.addEventListener("click", (e) => {
+      if (e.target.id === "profileModal") this.closeProfileModal();
+    });
     document.getElementById("btnSignOut")?.addEventListener("click", () => this.handleSignOut());
+
+    // Close modals with Escape key
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        this.closeAuthModal();
+        this.closeProfileModal();
+      }
+    });
 
     // Pricing plan action buttons
     document.querySelectorAll(".btn-plan-select").forEach(btn => {
@@ -346,6 +357,12 @@ class NetScopeAuth {
   }
 
   selectPlan(planName) {
+    if (planName === "Free") {
+      document.getElementById("analyzer")?.scrollIntoView({ behavior: "smooth" });
+      window.netscope?.showToast("Community Free tier is active in your browser!");
+      return;
+    }
+
     if (!this.currentUser) {
       this.openAuthModal("signup");
       window.netscope?.showToast(`Please sign in with Google or Email to activate ${planName} Plan.`);
