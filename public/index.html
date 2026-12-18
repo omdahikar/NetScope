@@ -75,13 +75,7 @@
             "name": "Pro Security Analyst",
             "billingDuration": "P1M"
           }
-        ],
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": "4.9",
-          "reviewCount": "1420",
-          "bestRating": "5"
-        }
+        ]
       },
       {
         "@type": "Organization",
@@ -185,23 +179,23 @@
         <button id="heroCtaTrial" class="btn btn-outline btn-lg">🚀 Free 14-Day Pro Trial</button>
       </div>
 
-      <!-- Live Statistics Ribbon -->
+      <!-- Architecture Capabilities Ribbon -->
       <div class="stats-ribbon">
         <div class="stat-box">
-          <div class="stat-num">100M+</div>
-          <div class="stat-label">Packets Decoded</div>
+          <div class="stat-num">Scapy + Npcap</div>
+          <div class="stat-label">Real-Time Hardware Sniffing</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num">99.99%</div>
-          <div class="stat-label">Capture Accuracy</div>
+          <div class="stat-num">GeoLite2</div>
+          <div class="stat-label">MaxMind IPv4 &amp; IPv6 GeoIP</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num">150+</div>
-          <div class="stat-label">Protocol Decoders</div>
+          <div class="stat-num">PCAP / PCAPNG</div>
+          <div class="stat-label">Binary &amp; JSON Forensics</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num">4.9 / 5.0</div>
-          <div class="stat-label">TrustScore by 2,000+ SOCs</div>
+          <div class="stat-num">WebSocket</div>
+          <div class="stat-label">Zero-Lag Live Telemetry</div>
         </div>
       </div>
     </section>
@@ -272,22 +266,32 @@
          ============================================== -->
     <section id="analyzer" class="analyzer-workspace-section">
       <div class="section-title-wrap">
-        <span class="section-badge">Live Interactive Suite</span>
+        <span class="section-badge">Real-Time Forensics Engine</span>
         <h2 class="section-title">NetScope Web Forensics Studio</h2>
-        <p class="section-desc">Sniff simulated live network traffic, inspect deep protocol layers, analyze GeoIP coordinates, or drop in your own PCAP captures.</p>
+        <p class="section-desc">Connect to the live NetScope Capture Agent for real-time NIC packet sniffing, or upload genuine .pcap / .pcapng / .json captures for deep protocol, GeoIP, and stream inspection.</p>
       </div>
 
       <div class="workspace-wrapper">
+        <!-- Live Capture Agent Connection Bar -->
+        <div class="ws-agent-bar">
+          <div class="agent-conn-left">
+            <span id="agentStatusBadge" class="agent-badge agent-offline">● Agent Offline</span>
+            <input type="text" id="agentUrlInput" class="agent-url-input" value="ws://127.0.0.1:8765/ws" aria-label="Capture Agent WebSocket URL">
+            <button id="btnConnectAgent" class="btn btn-outline btn-sm">🔌 Connect Agent</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span class="text-muted" style="font-size: 0.76rem;">Run live NIC agent locally:</span>
+            <code class="agent-hint-cmd">python server.py</code>
+          </div>
+        </div>
+
         <!-- Controls Toolbar -->
         <div class="ws-toolbar">
           <div class="ws-controls-left">
             <div class="iface-select-wrap">
               <span>🔌</span>
               <select id="interfaceSelect">
-                <option value="eth0 (Realtek PCIe GbE)">eth0 (Realtek PCIe GbE)</option>
-                <option value="wlan0 (Intel Wi-Fi 6 AX201)">wlan0 (Intel Wi-Fi 6 AX201)</option>
-                <option value="lo0 (Loopback 127.0.0.1)">lo0 (Loopback 127.0.0.1)</option>
-                <option value="tun0 (OpenVPN Corporate)">tun0 (OpenVPN Corporate)</option>
+                <option value="">Connect Capture Agent for live NICs...</option>
               </select>
             </div>
 
@@ -302,12 +306,13 @@
               <input type="file" id="pcapFileInput" accept=".pcap,.pcapng,.cap,.json" style="display: none;">
             </label>
 
+            <button id="btnExportPcap" class="btn btn-outline btn-sm" style="display: none;">📦 Save .PCAP</button>
             <button id="btnExportData" class="btn btn-outline btn-sm">💾 Export JSON</button>
           </div>
 
           <div class="filter-search-box">
             <span>🔎</span>
-            <input type="text" id="filterInput" placeholder="Filter: tcp, ip.addr == 8.8.8.8, port == 443, length > 500">
+            <input type="text" id="filterInput" placeholder="Filter: tcp, ip.addr == 1.1.1.1, port == 443, length > 200">
           </div>
 
           <div class="ws-status-bar">
@@ -321,13 +326,14 @@
           <span class="quick-filter-label">Quick Filters:</span>
           <button class="filter-chip active" data-filter="">All</button>
           <button class="filter-chip" data-filter="tcp">TCP</button>
+          <button class="filter-chip" data-filter="udp">UDP</button>
           <button class="filter-chip" data-filter="dns">DNS</button>
           <button class="filter-chip" data-filter="http">HTTP</button>
           <button class="filter-chip" data-filter="tls">TLS</button>
           <button class="filter-chip" data-filter="arp">ARP</button>
           <button class="filter-chip" data-filter="icmp">ICMP</button>
           <button class="filter-chip" data-filter="port == 443">port == 443</button>
-          <button class="filter-chip" data-filter="ip.addr == 8.8.8.8">ip.addr == 8.8.8.8</button>
+          <button class="filter-chip" data-filter="port == 53">port == 53</button>
         </div>
 
         <!-- Navigation Tabs Bar -->
@@ -339,10 +345,10 @@
             📊 I/O Telemetry & Graphs
           </button>
           <button class="ws-tab-btn" data-tab="tab-geoip">
-            🌍 Global GeoIP Threat Map <span id="mapTabBadge" class="tab-badge">Live</span>
+            🌍 Global GeoIP Map <span id="mapTabBadge" class="tab-badge">0 IPs</span>
           </button>
           <button class="ws-tab-btn" data-tab="tab-devices">
-            🖥️ Network Device Manager <span id="devicesTabBadge" class="tab-badge">5 Detected</span>
+            🖥️ Network Device Manager <span id="devicesTabBadge" class="tab-badge">0 Detected</span>
           </button>
         </div>
 
@@ -440,18 +446,17 @@
               <span class="legend-item"><span class="legend-dot dot-src"></span> Source IP</span>
               <span class="legend-item"><span class="legend-dot dot-dst"></span> Destination IP</span>
               <span class="legend-item"><span class="legend-dot dot-both"></span> Both (Src &amp; Dst)</span>
-              <span class="legend-item"><span class="legend-dot dot-threat"></span> High/Critical Threat</span>
             </div>
           </div>
 
           <div class="map-view-wrapper">
             <div id="geoipMap"></div>
             <div class="map-overlay-card">
-              <h4 style="color: var(--accent-cyan); margin-bottom: 6px;">GeoIP Src &amp; Dst Telemetry</h4>
-              <p style="font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 10px;">Live pins and traffic arcs plotted from every captured packet's Source &amp; Destination IP.</p>
+              <h4 style="color: var(--accent-cyan); margin-bottom: 6px;">Real-Time GeoIP Telemetry</h4>
+              <p style="font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 10px;">Live pins and traffic arcs resolved via MaxMind GeoLite2 &amp; live GeoIP from captured packets.</p>
               <div style="font-size: 0.78rem; display: flex; flex-direction: column; gap: 5px;">
                 <div style="display: flex; justify-content: space-between;">
-                  <span>Total Mapped IPs:</span> <strong id="mapTotalIpsCount">0 IPs</strong>
+                  <span>Mapped Public/LAN IPs:</span> <strong id="mapTotalIpsCount">0 IPs</strong>
                 </div>
                 <div style="display: flex; justify-content: space-between;">
                   <span>Source IPs:</span> <strong id="mapSrcIpsCount" style="color: #60a5fa;">0</strong>
@@ -463,11 +468,11 @@
                   <span>Src &rarr; Dst Flows:</span> <strong id="mapFlowCount" style="color: var(--accent-cyan);">0</strong>
                 </div>
                 <div style="display: flex; justify-content: space-between;">
-                  <span>Threat Alerts:</span> <strong id="mapThreatCount" style="color: var(--accent-rose);">0</strong>
+                  <span>Private / Unresolved:</span> <strong id="mapUnresolvedCount" style="color: var(--text-secondary);">0</strong>
                 </div>
               </div>
               <div id="mapIpDirectoryList" class="map-ip-list">
-                <!-- Populated dynamically with every mapped Src/Dst IP -->
+                <!-- Populated dynamically with every real Src/Dst IP -->
               </div>
             </div>
           </div>

@@ -1,7 +1,8 @@
 /**
- * NetScope Web Core Engine - Real-Time Packet Forensics & Network Intelligence
- * Complete packet decoder, Wireshark-style display filter, binary PCAP/PCAPNG parser,
- * dynamic GeoIP Src & Dst mapper, I/O telemetry graphs, and ARP device manager.
+ * NetScope Industrial Real-Time Packet Forensics Engine
+ * Zero hardcoded or simulated data:
+ *  - Connects via WebSocket to the real Scapy/Npcap + MaxMind GeoLite2 Capture Server (server.py)
+ *  - Also supports direct client-side binary .pcap / .pcapng / .json parsing & live ipwho.is GeoIP
  */
 
 class NetScopeEngine {
@@ -10,45 +11,25 @@ class NetScopeEngine {
     this.filteredPackets = [];
     this.selectedPacketId = null;
     this.isCapturing = false;
-    this.captureTimer = null;
-    this.packetCounter = 0;
-
-    const ifaceEl = document.getElementById("interfaceSelect");
-    this.currentInterface = ifaceEl ? ifaceEl.value : "eth0 (Realtek PCIe GbE)";
+    this.currentInterface = "";
     this.currentFilter = "";
 
-    // I/O Graph Telemetry (30-sample rolling window)
+    // Real-Time WebSocket Capture Agent
+    this.ws = null;
+    this.agentConnected = false;
+    this.agentUrl = this.getDefaultAgentUrl();
+
+    // Real I/O Telemetry (30-second real epoch buckets)
     this.throughputHistory = Array(30).fill(0);
     this.ppsHistory = Array(30).fill(0);
-    this.currentSecBytes = 0;
-    this.currentSecPackets = 0;
     this.protocolCounts = { TCP: 0, UDP: 0, DNS: 0, HTTP: 0, TLS: 0, ICMP: 0, ARP: 0 };
 
-    // Connected Network Devices (Device Manager)
-    this.devices = [
-      { ip: "192.168.1.1", mac: "00:1A:2B:3C:4D:5E", vendor: "Cisco Systems", hostname: "gateway.corp.local", trusted: true, packets: 0, lastSeen: "Active" },
-      { ip: "192.168.1.45", mac: "A4:83:E7:12:34:56", vendor: "Apple Inc.", hostname: "Workstation-Main", trusted: true, packets: 0, lastSeen: "Active" },
-      { ip: "192.168.1.102", mac: "B8:27:EB:98:76:54", vendor: "Raspberry Pi Fdn", hostname: "iot-dns-pihole", trusted: true, packets: 0, lastSeen: "Active" },
-      { ip: "192.168.1.189", mac: "DC:A6:32:45:67:89", vendor: "Intel Corporate", hostname: "dev-linux-node", trusted: true, packets: 0, lastSeen: "Active" },
-      { ip: "192.168.1.250", mac: "E0:D5:5E:AA:BB:CC", vendor: "Espressif Inc.", hostname: "unidentified-device", trusted: false, packets: 0, lastSeen: "12s ago" }
-    ];
+    // Real Discovered LAN Devices (populated only from live traffic / ARP / PCAP)
+    this.devices = [];
 
-    // Known GeoIP Database & Cache
-    this.geoCache = {
-      "8.8.8.8": { lat: 37.751, lng: -122.4194, city: "Mountain View, US", country: "United States", org: "Google LLC", threat: "Low" },
-      "8.8.4.4": { lat: 37.4056, lng: -122.0775, city: "Mountain View, US", country: "United States", org: "Google LLC", threat: "Low" },
-      "1.1.1.1": { lat: -33.8688, lng: 151.2093, city: "Sydney, AU", country: "Australia", org: "Cloudflare Inc.", threat: "Low" },
-      "93.184.216.34": { lat: 42.1508, lng: -70.8228, city: "Norwell, US", country: "United States", org: "Edgecast / Verizon", threat: "Low" },
-      "54.187.159.182": { lat: 45.8399, lng: -119.7006, city: "Boardman, US", country: "United States", org: "Amazon AWS", threat: "Low" },
-      "104.244.42.1": { lat: 40.7128, lng: -74.006, city: "New York, US", country: "United States", org: "X Corp / Twitter", threat: "Low" },
-      "151.101.1.69": { lat: 51.5074, lng: -0.1278, city: "London, UK", country: "United Kingdom", org: "Fastly CDN", threat: "Low" },
-      "185.199.108.153": { lat: 52.3676, lng: 4.9041, city: "Amsterdam, NL", country: "Netherlands", org: "GitHub Inc.", threat: "Low" },
-      "45.154.255.88": { lat: 50.0755, lng: 14.4378, city: "Prague, CZ", country: "Czech Republic", org: "Tor Exit Relay", threat: "High" },
-      "194.26.29.112": { lat: 55.7558, lng: 37.6173, city: "Moscow, RU", country: "Russia", org: "Threat Actor Subnet", threat: "Critical" },
-      "114.119.130.170": { lat: 1.3521, lng: 103.8198, city: "Singapore, SG", country: "Singapore", org: "Alibaba Cloud", threat: "Medium" },
-      "142.250.190.46": { lat: 37.422, lng: -122.084, city: "Mountain View, US", country: "United States", org: "Google LLC", threat: "Low" },
-      "13.107.42.14": { lat: 47.674, lng: -122.1215, city: "Redmond, US", country: "United States", org: "Microsoft Corp", threat: "Low" }
-    };
+    // Real GeoIP Cache (populated only from MaxMind GeoLite2 backend or live ipwho.is API)
+    this.geoCache = {};
+    this.localPublicGeo = null;
     this.pendingGeoLookups = new Set();
 
     // GeoIP Map State
@@ -61,32 +42,70 @@ class NetScopeEngine {
     // Stream Modal State
     this.activeStreamPackets = [];
     this.streamViewMode = "ascii";
+    this.streamClientIp = "";
 
     this.init();
+  }
+
+  getDefaultAgentUrl() {
+    if (typeof window !== "undefined" && window.location) {
+      const host = window.location.hostname;
+      if (host === "127.0.0.1" || host === "localhost") {
+        const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const port = window.location.port ? `:${window.location.port}` : ":8765";
+        return `${proto}//127.0.0.1${port}/ws`;
+      }
+    }
+    return "ws://127.0.0.1:8765/ws";
+  }
+
+  getAgentHttpBase() {
+    try {
+      const u = new URL(this.agentUrl);
+      const httpProto = u.protocol === "wss:" ? "https:" : "http:";
+      return `${httpProto}//${u.host}`;
+    } catch (_) {
+      return "http://127.0.0.1:8765";
+    }
   }
 
   init() {
     this.setupEventListeners();
     this.initTabs();
+    this.renderPacketTable();
     this.renderDeviceManager();
     this.initIOGraphs();
-    this.seedInitialPackets();
+    this.updateStatsCounters();
+
+    // Resolve local host public IP GeoIP (for mapping LAN anchor accurately) & connect to local agent
+    this.resolveLocalPublicGeo();
+    this.connectAgent(this.agentUrl, { silent: true });
   }
 
   setupEventListeners() {
-    // Toolbar buttons
+    const urlInput = document.getElementById("agentUrlInput");
+    if (urlInput) {
+      urlInput.value = this.agentUrl;
+    }
+
+    document.getElementById("btnConnectAgent")?.addEventListener("click", () => {
+      const val = document.getElementById("agentUrlInput")?.value.trim();
+      if (val) this.agentUrl = val;
+      this.connectAgent(this.agentUrl, { silent: false });
+    });
+
+    // Capture Toolbar Controls
     document.getElementById("btnStartCapture")?.addEventListener("click", () => this.startCapture());
     document.getElementById("btnStopCapture")?.addEventListener("click", () => this.stopCapture());
     document.getElementById("btnClearCapture")?.addEventListener("click", () => this.clearCapture());
+    document.getElementById("btnExportPcap")?.addEventListener("click", () => this.exportPcap());
     document.getElementById("btnExportData")?.addEventListener("click", () => this.exportPackets());
 
-    // Interface change
     document.getElementById("interfaceSelect")?.addEventListener("change", (e) => {
       this.currentInterface = e.target.value;
-      this.showToast(`Switched interface to ${this.currentInterface}`);
     });
 
-    // Search filter input
+    // Display Filter Input
     const filterInput = document.getElementById("filterInput");
     if (filterInput) {
       filterInput.addEventListener("input", (e) => {
@@ -108,10 +127,7 @@ class NetScopeEngine {
     });
 
     // PCAP / JSON File Upload
-    const pcapInput = document.getElementById("pcapFileInput");
-    if (pcapInput) {
-      pcapInput.addEventListener("change", (e) => this.handleFileUpload(e));
-    }
+    document.getElementById("pcapFileInput")?.addEventListener("change", (e) => this.handleFileUpload(e));
 
     // Follow TCP Stream Modal
     document.getElementById("btnFollowStream")?.addEventListener("click", () => this.openFollowStreamModal());
@@ -139,7 +155,6 @@ class NetScopeEngine {
     // Device Manager Rescan
     document.getElementById("btnRescanDevices")?.addEventListener("click", () => this.rescanDevices());
 
-    // Resize canvas on window resize
     window.addEventListener("resize", () => {
       if (document.getElementById("tab-graphs")?.classList.contains("active")) {
         this.renderTelemetryGraphs();
@@ -150,6 +165,302 @@ class NetScopeEngine {
     });
   }
 
+  // =========================================================
+  // REAL-TIME WEBSOCKET CAPTURE AGENT
+  // =========================================================
+  connectAgent(url, options = {}) {
+    if (typeof WebSocket === "undefined") return;
+
+    if (this.ws) {
+      try { this.ws.close(); } catch (_) {}
+      this.ws = null;
+    }
+
+    try {
+      const ws = new WebSocket(url);
+      this.ws = ws;
+
+      ws.onopen = () => {
+        this.agentConnected = true;
+        this.updateAgentStatusUI(true);
+        if (!options.silent) {
+          this.showToast("Connected to live NetScope Capture Agent.");
+        }
+      };
+
+      ws.onmessage = (evt) => {
+        try {
+          const msg = JSON.parse(evt.data);
+          this.handleAgentMessage(msg);
+        } catch (err) {
+          console.error("Invalid WebSocket message:", err);
+        }
+      };
+
+      ws.onerror = () => {
+        this.agentConnected = false;
+        this.updateAgentStatusUI(false);
+        if (!options.silent) {
+          this.showToast(`Unable to reach Capture Agent at ${url}. Run 'python server.py' locally.`);
+        }
+      };
+
+      ws.onclose = () => {
+        const wasConnected = this.agentConnected;
+        this.agentConnected = false;
+        this.isCapturing = false;
+        this.updateAgentStatusUI(false);
+        this.updateCaptureButtonsUI();
+        if (wasConnected) {
+          this.showToast("Disconnected from NetScope Capture Agent.");
+        }
+      };
+    } catch (err) {
+      this.agentConnected = false;
+      this.updateAgentStatusUI(false);
+      if (!options.silent) {
+        this.showToast(`Connection failed: ${err.message}`);
+      }
+    }
+  }
+
+  updateAgentStatusUI(connected) {
+    const badge = document.getElementById("agentStatusBadge");
+    const btnPcap = document.getElementById("btnExportPcap");
+    if (badge) {
+      if (connected) {
+        badge.className = "agent-badge agent-online";
+        badge.innerHTML = `<span class="brand-pulse"></span> Live Agent Connected`;
+      } else {
+        badge.className = "agent-badge agent-offline";
+        badge.innerHTML = `● Agent Offline`;
+      }
+    }
+    if (btnPcap) {
+      btnPcap.style.display = connected ? "inline-flex" : "none";
+    }
+  }
+
+  handleAgentMessage(msg) {
+    if (msg.type === "hello") {
+      if (Array.isArray(msg.interfaces)) {
+        this.populateInterfaces(msg.interfaces);
+      }
+      if (msg.localGeo) {
+        this.localPublicGeo = msg.localGeo;
+      }
+      this.isCapturing = Boolean(msg.isCapturing);
+      this.updateCaptureButtonsUI();
+
+      if (Array.isArray(msg.devices)) {
+        this.devices = msg.devices;
+        this.renderDeviceManager();
+      }
+      if (Array.isArray(msg.packets) && msg.packets.length > 0) {
+        this.packets = [];
+        this.protocolCounts = { TCP: 0, UDP: 0, DNS: 0, HTTP: 0, TLS: 0, ICMP: 0, ARP: 0 };
+        msg.packets.forEach(p => this.ingestRealPacket(p, { batchMode: true }));
+        this.refreshAllViews(true);
+      }
+    } else if (msg.type === "packet_batch") {
+      if (Array.isArray(msg.packets)) {
+        msg.packets.forEach(p => this.ingestRealPacket(p, { batchMode: true }));
+      }
+      if (Array.isArray(msg.devices)) {
+        this.devices = msg.devices;
+      }
+      this.refreshAllViews(false);
+    } else if (msg.type === "status") {
+      this.isCapturing = Boolean(msg.isCapturing);
+      this.updateCaptureButtonsUI();
+      if (Array.isArray(msg.devices)) {
+        this.devices = msg.devices;
+        this.renderDeviceManager();
+      }
+    } else if (msg.type === "devices") {
+      if (Array.isArray(msg.devices)) {
+        this.devices = msg.devices;
+        this.renderDeviceManager();
+      }
+      if (msg.toast) this.showToast(msg.toast);
+    } else if (msg.type === "local_geo" && msg.localGeo) {
+      this.localPublicGeo = msg.localGeo;
+      if (this.leafletMap) this.updateGeoIPMap(false);
+    } else if (msg.type === "cleared") {
+      this.resetLocalBuffers();
+    } else if (msg.type === "error" && msg.message) {
+      this.showToast(msg.message);
+    }
+  }
+
+  populateInterfaces(interfaces) {
+    const select = document.getElementById("interfaceSelect");
+    if (!select) return;
+    if (!interfaces.length) {
+      select.innerHTML = `<option value="">No Npcap/libpcap interfaces detected</option>`;
+      this.currentInterface = "";
+      return;
+    }
+
+    select.innerHTML = interfaces.map(iface => {
+      const ipLabel = iface.ip ? ` [${iface.ip}]` : "";
+      return `<option value="${this.escapeHtml(iface.id)}">${this.escapeHtml(iface.name)}${this.escapeHtml(ipLabel)}</option>`;
+    }).join("");
+    this.currentInterface = select.value;
+  }
+
+  updateCaptureButtonsUI() {
+    const statusPill = document.getElementById("captureStatus");
+    const startBtn = document.getElementById("btnStartCapture");
+    const stopBtn = document.getElementById("btnStopCapture");
+
+    if (this.isCapturing) {
+      if (statusPill) {
+        statusPill.className = "status-pill status-capturing";
+        statusPill.innerHTML = `<span class="brand-pulse"></span> Live Sniffing`;
+      }
+      startBtn?.setAttribute("disabled", "true");
+      stopBtn?.removeAttribute("disabled");
+    } else {
+      if (statusPill) {
+        statusPill.className = "status-pill status-stopped";
+        statusPill.innerHTML = `● Stopped`;
+      }
+      startBtn?.removeAttribute("disabled");
+      stopBtn?.setAttribute("disabled", "true");
+    }
+  }
+
+  startCapture() {
+    if (!this.agentConnected || !this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      this.showToast("Capture Agent offline. Start 'python server.py' locally to sniff live hardware traffic, or upload a .pcap/.pcapng file.");
+      document.getElementById("agentUrlInput")?.focus();
+      return;
+    }
+    const ifaceId = document.getElementById("interfaceSelect")?.value || this.currentInterface;
+    this.ws.send(JSON.stringify({ action: "start_capture", interface: ifaceId }));
+  }
+
+  stopCapture() {
+    if (!this.agentConnected || !this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      this.isCapturing = false;
+      this.updateCaptureButtonsUI();
+      return;
+    }
+    this.ws.send(JSON.stringify({ action: "stop_capture" }));
+  }
+
+  clearCapture() {
+    if (this.agentConnected && this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify({ action: "clear_capture" }));
+    }
+    this.resetLocalBuffers();
+    this.showToast("Packet buffer cleared.");
+  }
+
+  resetLocalBuffers() {
+    this.packets = [];
+    this.filteredPackets = [];
+    this.selectedPacketId = null;
+    this.packetCounter = 0;
+    this.protocolCounts = { TCP: 0, UDP: 0, DNS: 0, HTTP: 0, TLS: 0, ICMP: 0, ARP: 0 };
+    this.throughputHistory = Array(30).fill(0);
+    this.ppsHistory = Array(30).fill(0);
+    this.devices = [];
+
+    this.renderPacketTable();
+    this.clearDetailAndHex();
+    this.updateStatsCounters();
+    this.renderTelemetryGraphs();
+    this.renderDeviceManager();
+    if (this.leafletMap) this.updateGeoIPMap(false);
+  }
+
+  // =========================================================
+  // INGEST REAL PACKETS (FROM LIVE AGENT OR UPLOADED PCAP)
+  // =========================================================
+  ingestRealPacket(data, options = {}) {
+    if (!data) return;
+    const pktId = data.id || ++this.packetCounter;
+    if (pktId > this.packetCounter) this.packetCounter = pktId;
+
+    if (data.srcGeo && data.src) this.geoCache[data.src] = data.srcGeo;
+    if (data.dstGeo && data.dst) this.geoCache[data.dst] = data.dstGeo;
+
+    const pkt = {
+      id: pktId,
+      time: data.time || "",
+      epoch: data.epoch || String(Date.now() / 1000),
+      src: data.src || "N/A",
+      dst: data.dst || "N/A",
+      sport: data.sport ?? null,
+      dport: data.dport ?? null,
+      srcMac: data.srcMac || "",
+      dstMac: data.dstMac || "",
+      flags: data.flags || "",
+      proto: data.proto || "N/A",
+      len: Number(data.len) || 0,
+      info: data.info || "",
+      layers: Array.isArray(data.layers) ? data.layers : null,
+      payloadText: data.payloadText || null,
+      rawBytes: Array.isArray(data.rawBytes) ? data.rawBytes : []
+    };
+
+    this.packets.push(pkt);
+    if (this.packets.length > 5000) {
+      this.packets.shift();
+    }
+
+    if (this.protocolCounts[pkt.proto] !== undefined) {
+      this.protocolCounts[pkt.proto]++;
+    }
+
+    // Queue live ipwho.is lookup only when backend didn't already provide MaxMind GeoIP
+    if (!this.isPrivateIP(pkt.src) && this.geoCache[pkt.src] === undefined) {
+      this.resolveGeoIP(pkt.src);
+    }
+    if (!this.isPrivateIP(pkt.dst) && this.geoCache[pkt.dst] === undefined) {
+      this.resolveGeoIP(pkt.dst);
+    }
+
+    // If offline from backend (e.g. browser PCAP upload), derive LAN devices directly from real packet headers
+    if (!this.agentConnected) {
+      this.trackDeviceFromPacket(pkt);
+    }
+
+    if (!options.batchMode) {
+      this.refreshAllViews(false);
+    }
+  }
+
+  refreshAllViews(isInitialLoad) {
+    this.applyFilter();
+    this.updateStatsCounters();
+    this.rebuildTelemetryBuckets();
+    this.renderDeviceManager();
+
+    if (document.getElementById("tab-graphs")?.classList.contains("active")) {
+      this.renderTelemetryGraphs();
+    }
+    if (this.leafletMap && document.getElementById("tab-geoip")?.classList.contains("active")) {
+      this.updateGeoIPMap(isInitialLoad);
+    }
+
+    if (!this.selectedPacketId && this.packets.length > 0) {
+      this.selectPacket(this.packets[0].id);
+    }
+
+    if (this.isCapturing) {
+      const tableContainer = document.querySelector(".pane-top-packets");
+      if (tableContainer) {
+        tableContainer.scrollTop = tableContainer.scrollHeight;
+      }
+    }
+  }
+
+  // =========================================================
+  // TABS & QUICK FILTERS
+  // =========================================================
   syncQuickFilterChips() {
     const norm = this.currentFilter.trim().toLowerCase();
     document.querySelectorAll(".filter-chip").forEach(chip => {
@@ -189,211 +500,6 @@ class NetScopeEngine {
     });
   }
 
-  seedInitialPackets() {
-    const templates = [
-      { src: "192.168.1.45", dst: "8.8.8.8", sport: 53412, dport: 53, proto: "DNS", len: 74, info: "Standard query 0x3f4a A api.stripe.com" },
-      { src: "8.8.8.8", dst: "192.168.1.45", sport: 53, dport: 53412, proto: "DNS", len: 90, info: "Standard query response 0x3f4a A 54.187.159.182" },
-      { src: "192.168.1.45", dst: "151.101.1.69", sport: 51242, dport: 443, proto: "TCP", len: 66, flags: "SYN", info: "51242 -> 443 [SYN] Seq=0 Win=65535 MSS=1460" },
-      { src: "151.101.1.69", dst: "192.168.1.45", sport: 443, dport: 51242, proto: "TCP", len: 66, flags: "SYN, ACK", info: "443 -> 51242 [SYN, ACK] Seq=0 Ack=1 Win=65535" },
-      { src: "192.168.1.45", dst: "151.101.1.69", sport: 51242, dport: 443, proto: "TCP", len: 54, flags: "ACK", info: "51242 -> 443 [ACK] Seq=1 Ack=1 Win=65535" },
-      { src: "192.168.1.45", dst: "151.101.1.69", sport: 51242, dport: 443, proto: "TLS", len: 517, info: "Client Hello (SNI: github.global.ssl.fastly.net) TLSv1.3" },
-      { src: "151.101.1.69", dst: "192.168.1.45", sport: 443, dport: 51242, proto: "TLS", len: 1420, info: "Server Hello, Change Cipher Spec, Encrypted Extensions" },
-      { src: "192.168.1.45", dst: "192.168.1.1", proto: "ARP", len: 42, info: "Who has 192.168.1.1? Tell 192.168.1.45" },
-      { src: "192.168.1.1", dst: "192.168.1.45", proto: "ARP", len: 42, info: "192.168.1.1 is at 00:1A:2B:3C:4D:5E" },
-      { src: "192.168.1.45", dst: "93.184.216.34", sport: 52100, dport: 80, proto: "HTTP", len: 412, flags: "PSH, ACK", info: "GET /index.html HTTP/1.1 (Host: example.com)", payloadText: "GET /index.html HTTP/1.1\r\nHost: example.com\r\nUser-Agent: NetScope/2.5\r\nAccept: text/html\r\n\r\n" },
-      { src: "93.184.216.34", dst: "192.168.1.45", sport: 80, dport: 52100, proto: "HTTP", len: 1250, flags: "PSH, ACK", info: "HTTP/1.1 200 OK (text/html; charset=UTF-8)", payloadText: "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=UTF-8\r\nServer: ECS (dcb/7EA6)\r\n\r\n<!doctype html><html><title>Example Domain</title></html>" },
-      { src: "194.26.29.112", dst: "192.168.1.45", sport: 49152, dport: 22, proto: "TCP", len: 60, flags: "SYN", info: "49152 -> 22 [SYN] (Potential SSH Brute-Force Probe)" },
-      { src: "45.154.255.88", dst: "192.168.1.102", proto: "ICMP", len: 74, info: "Echo (ping) request id=0x19a4, seq=1" },
-      { src: "192.168.1.189", dst: "1.1.1.1", sport: 59120, dport: 53, proto: "DNS", len: 72, info: "Standard query 0x8b12 A cloudflare.com" },
-      { src: "192.168.1.102", dst: "114.119.130.170", sport: 44120, dport: 443, proto: "TLS", len: 310, info: "Client Hello (SNI: sg-edge.alicloud.com) TLSv1.3" }
-    ];
-
-    templates.forEach(t => this.addPacket(t, { silentScroll: true }));
-    this.seedTelemetryFromPackets();
-    if (this.packets.length > 0) {
-      this.selectPacket(this.packets[0].id);
-    }
-  }
-
-  seedTelemetryFromPackets() {
-    this.throughputHistory = Array(30).fill(0);
-    this.ppsHistory = Array(30).fill(0);
-    const total = this.packets.length;
-    if (total === 0) {
-      this.renderTelemetryGraphs();
-      return;
-    }
-    const startIdx = Math.max(0, 30 - Math.min(total, 15));
-    let pktIdx = 0;
-    for (let i = startIdx; i < 30; i++) {
-      const p = this.packets[pktIdx % total];
-      this.throughputHistory[i] = Number(((p.len / 1024) * 1.4).toFixed(2));
-      this.ppsHistory[i] = Math.max(1, Math.round(total / 10) + (pktIdx % 4));
-      pktIdx++;
-    }
-    this.renderTelemetryGraphs();
-  }
-
-  startCapture() {
-    if (this.isCapturing) return;
-    this.isCapturing = true;
-
-    const statusPill = document.getElementById("captureStatus");
-    if (statusPill) {
-      statusPill.className = "status-pill status-capturing";
-      statusPill.innerHTML = `<span class="brand-pulse"></span> Sniffing Active`;
-    }
-
-    document.getElementById("btnStartCapture")?.setAttribute("disabled", "true");
-    document.getElementById("btnStopCapture")?.removeAttribute("disabled");
-
-    this.showToast(`Started live capture on ${this.currentInterface}`);
-
-    this.captureTimer = setInterval(() => {
-      this.generateLivePacket();
-    }, 650);
-  }
-
-  stopCapture() {
-    if (!this.isCapturing) return;
-    this.isCapturing = false;
-    clearInterval(this.captureTimer);
-
-    const statusPill = document.getElementById("captureStatus");
-    if (statusPill) {
-      statusPill.className = "status-pill status-stopped";
-      statusPill.innerHTML = `● Capture Stopped`;
-    }
-
-    document.getElementById("btnStartCapture")?.removeAttribute("disabled");
-    document.getElementById("btnStopCapture")?.setAttribute("disabled", "true");
-
-    this.showToast("Capture paused. Analysis buffer saved.");
-  }
-
-  clearCapture() {
-    this.packets = [];
-    this.filteredPackets = [];
-    this.selectedPacketId = null;
-    this.packetCounter = 0;
-    this.protocolCounts = { TCP: 0, UDP: 0, DNS: 0, HTTP: 0, TLS: 0, ICMP: 0, ARP: 0 };
-    this.throughputHistory = Array(30).fill(0);
-    this.ppsHistory = Array(30).fill(0);
-    this.devices.forEach(d => { d.packets = 0; });
-
-    this.renderPacketTable();
-    this.clearDetailAndHex();
-    this.updateStatsCounters();
-    this.renderTelemetryGraphs();
-    this.renderDeviceManager();
-    if (this.leafletMap) this.updateGeoIPMap(false);
-    this.showToast("Packet buffer cleared.");
-  }
-
-  generateLivePacket() {
-    const clients = ["192.168.1.45", "192.168.1.102", "192.168.1.189"];
-    const servers = [
-      { ip: "8.8.8.8", proto: "DNS", port: 53, info: "Standard query 0xa14c A security.cloudflare.com" },
-      { ip: "104.244.42.1", proto: "TLS", port: 443, info: "Application Data (Encrypted TLSv1.3 Record)" },
-      { ip: "185.199.108.153", proto: "TCP", port: 443, flags: "ACK", info: "54231 -> 443 [ACK] Seq=1420 Ack=890 Win=64240" },
-      { ip: "151.101.1.69", proto: "HTTP", port: 80, flags: "PSH, ACK", info: "GET /api/v2/telemetry HTTP/1.1", payloadText: "GET /api/v2/telemetry HTTP/1.1\r\nHost: api.fastly.net\r\nAccept: application/json\r\n\r\n" },
-      { ip: "194.26.29.112", proto: "TCP", port: 3389, flags: "SYN", info: "58921 -> 3389 [SYN] (RDP Port Scan Blocked)" },
-      { ip: "45.154.255.88", proto: "ICMP", port: 0, info: "Echo (ping) request id=0x19a4, seq=4" },
-      { ip: "114.119.130.170", proto: "UDP", port: 443, info: "44122 -> 443 QUIC Initial Payload" }
-    ];
-
-    const clientIp = clients[Math.floor(Math.random() * clients.length)];
-    const target = servers[Math.floor(Math.random() * servers.length)];
-    const isOutbound = Math.random() > 0.45;
-    const len = Math.floor(Math.random() * 1100) + 60;
-    const clientPort = 49152 + Math.floor(Math.random() * 14000);
-
-    const packet = {
-      src: isOutbound ? clientIp : target.ip,
-      dst: isOutbound ? target.ip : clientIp,
-      sport: target.port ? (isOutbound ? clientPort : target.port) : null,
-      dport: target.port ? (isOutbound ? target.port : clientPort) : null,
-      proto: target.proto,
-      flags: target.flags || "",
-      len: len,
-      info: target.info,
-      payloadText: target.payloadText || null
-    };
-
-    this.addPacket(packet);
-
-    // Update rolling telemetry
-    this.ppsHistory.push(Math.floor(Math.random() * 14) + 3);
-    this.ppsHistory.shift();
-    this.throughputHistory.push(Number(((len / 1024) * (Math.random() * 1.4 + 0.8)).toFixed(2)));
-    this.throughputHistory.shift();
-
-    if (document.getElementById("tab-graphs")?.classList.contains("active")) {
-      this.renderTelemetryGraphs();
-    }
-  }
-
-  addPacket(data, options = {}) {
-    this.packetCounter++;
-    const now = new Date();
-    const timeStr = data.time || (now.toTimeString().split(" ")[0] + "." + String(now.getMilliseconds()).padStart(3, "0"));
-    const idSeed = (this.packetCounter * 7919) & 0xffff;
-
-    const fullPacket = {
-      id: this.packetCounter,
-      time: timeStr,
-      epoch: data.epoch || (Date.now() / 1000).toFixed(6),
-      src: data.src || "0.0.0.0",
-      dst: data.dst || "0.0.0.0",
-      sport: data.sport ?? null,
-      dport: data.dport ?? null,
-      srcMac: data.srcMac || this.lookupMacForIp(data.src) || "00:1a:2b:3c:4d:5e",
-      dstMac: data.dstMac || this.lookupMacForIp(data.dst) || "ff:ff:ff:ff:ff:ff",
-      ipId: data.ipId || ("0x" + idSeed.toString(16).padStart(4, "0")),
-      ttl: data.ttl || 64,
-      checksum: data.checksum || ("0x" + ((idSeed ^ 0x7c2e) & 0xffff).toString(16).padStart(4, "0")),
-      flags: data.flags || "",
-      proto: data.proto || "TCP",
-      len: Number(data.len) || 64,
-      info: data.info || "",
-      payloadText: data.payloadText || null,
-      rawBytes: Array.isArray(data.rawBytes) ? data.rawBytes : this.generateHexDumpPayload(data, this.packetCounter)
-    };
-
-    this.packets.push(fullPacket);
-
-    if (this.protocolCounts[fullPacket.proto] !== undefined) {
-      this.protocolCounts[fullPacket.proto]++;
-    }
-
-    // Track LAN devices dynamically from src and dst
-    this.trackDeviceFromPacket(fullPacket);
-
-    // Queue GeoIP resolution for any unknown public src/dst IPs
-    if (!this.isPrivateIP(fullPacket.src) && !this.geoCache[fullPacket.src]) {
-      this.resolveGeoIP(fullPacket.src);
-    }
-    if (!this.isPrivateIP(fullPacket.dst) && !this.geoCache[fullPacket.dst]) {
-      this.resolveGeoIP(fullPacket.dst);
-    }
-
-    if (!options.batchMode) {
-      this.applyFilter();
-      this.updateStatsCounters();
-
-      if (this.leafletMap && document.getElementById("tab-geoip")?.classList.contains("active")) {
-        this.updateGeoIPMap(false);
-      }
-
-      if (!options.silentScroll) {
-        const tableContainer = document.querySelector(".pane-top-packets");
-        if (tableContainer) {
-          tableContainer.scrollTop = tableContainer.scrollHeight;
-        }
-      }
-    }
-  }
-
   // =========================================================
   // WIRESHARK-STYLE DISPLAY FILTER ENGINE
   // =========================================================
@@ -414,10 +520,8 @@ class NetScopeEngine {
   }
 
   matchesDisplayFilter(packet, expr) {
-    // Support OR branches (|| or ' or ')
     const orBranches = expr.split(/\s*(?:\|\||\bor\b)\s*/i).filter(Boolean);
     return orBranches.some(branch => {
-      // Support AND clauses (&& or ' and ')
       const andClauses = branch.split(/\s*(?:&&|\band\b)\s*/i).filter(Boolean);
       return andClauses.every(clause => this.evalSingleFilterClause(packet, clause.trim()));
     });
@@ -439,20 +543,17 @@ class NetScopeEngine {
 
   _evalPositiveClause(packet, clause) {
     const lower = clause.toLowerCase();
-
-    // Standalone protocol keywords
-    const protoList = ["tcp", "udp", "dns", "http", "tls", "icmp", "arp", "ipv6", "ethernet"];
+    const protoList = ["tcp", "udp", "dns", "http", "tls", "icmp", "icmpv6", "arp", "ipv6", "ethernet"];
     if (protoList.includes(lower)) {
       if (lower === "tcp") {
-        return packet.proto.toLowerCase() === "tcp" || packet.proto.toLowerCase() === "http" || packet.proto.toLowerCase() === "tls";
+        return ["tcp", "http", "tls"].includes(packet.proto.toLowerCase());
       }
       if (lower === "udp") {
-        return packet.proto.toLowerCase() === "udp" || packet.proto.toLowerCase() === "dns";
+        return ["udp", "dns"].includes(packet.proto.toLowerCase());
       }
       return packet.proto.toLowerCase() === lower;
     }
 
-    // Operator expressions (longest first!)
     const ops = ["==", "!=", ">=", "<=", ">", "<", " contains "];
     let matchedOp = null;
     for (const op of ops) {
@@ -510,7 +611,6 @@ class NetScopeEngine {
       return false;
     }
 
-    // Fallback: free-text substring search across packet fields
     return (
       packet.proto.toLowerCase().includes(lower) ||
       packet.src.toLowerCase().includes(lower) ||
@@ -522,24 +622,39 @@ class NetScopeEngine {
     );
   }
 
+  // =========================================================
+  // 3-PANE PACKET INSPECTOR (REAL LAYERS & REAL RAW BYTES)
+  // =========================================================
   renderPacketTable() {
     const tbody = document.getElementById("packetTableBody");
     if (!tbody) return;
+
+    if (this.packets.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7" style="text-align: center; padding: 36px 20px; color: var(--text-muted); white-space: normal;">
+            No packets captured yet. Connect the local <strong>NetScope Capture Agent</strong> (<code>python server.py</code>) and click <strong>▶ Start</strong> for real-time NIC traffic, or click <strong>📂 Upload PCAP</strong> to inspect a genuine capture file.
+          </td>
+        </tr>`;
+      return;
+    }
 
     if (this.filteredPackets.length === 0) {
       tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 28px; color: var(--text-muted);">No packets match the current filter.</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = this.filteredPackets.map(p => {
+    // Render latest 500 matching rows for smooth DOM performance
+    const slice = this.filteredPackets.slice(-500);
+    tbody.innerHTML = slice.map(p => {
       const isSelected = p.id === this.selectedPacketId ? "selected" : "";
       return `
         <tr class="${isSelected}" data-id="${p.id}" onclick="window.netscope.selectPacket(${p.id})">
           <td>${p.id}</td>
-          <td>${p.time}</td>
+          <td>${this.escapeHtml(p.time)}</td>
           <td>${this.escapeHtml(p.src)}</td>
           <td>${this.escapeHtml(p.dst)}</td>
-          <td><span class="proto-tag proto-${p.proto}">${this.escapeHtml(p.proto)}</span></td>
+          <td><span class="proto-tag proto-${this.escapeHtml(p.proto)}">${this.escapeHtml(p.proto)}</span></td>
           <td>${p.len}</td>
           <td>${this.escapeHtml(p.info)}</td>
         </tr>
@@ -572,142 +687,106 @@ class NetScopeEngine {
     const container = document.getElementById("packetDetailTree");
     if (!container) return;
 
-    let networkAndTransportHtml = "";
+    const frameHtml = `
+      <div class="layer-tree-item">
+        <div class="layer-header" onclick="window.netscope.toggleLayerNode(this)">
+          <span><span class="layer-arrow">▼</span> Frame ${packet.id}: ${packet.len} bytes on wire (${packet.len * 8} bits)</span>
+          <span class="text-muted">Frame</span>
+        </div>
+        <div class="layer-children">
+          <div class="layer-field">Arrival Time: ${this.escapeHtml(packet.time)}</div>
+          <div class="layer-field">Epoch Time: ${this.escapeHtml(packet.epoch)} seconds</div>
+          <div class="layer-field">Frame Length: ${packet.len} bytes (${packet.len * 8} bits)</div>
+        </div>
+      </div>
+    `;
 
-    if (packet.proto === "ARP") {
-      networkAndTransportHtml = `
+    // Use real Scapy-decoded layers when present
+    if (Array.isArray(packet.layers) && packet.layers.length > 0) {
+      const scapyHtml = packet.layers.map(layer => {
+        const fields = layer.fields && typeof layer.fields === "object"
+          ? Object.entries(layer.fields).map(([k, v]) =>
+              `<div class="layer-field">${this.escapeHtml(k)}: ${this.escapeHtml(v)}</div>`
+            ).join("")
+          : "";
+        return `
+          <div class="layer-tree-item">
+            <div class="layer-header" onclick="window.netscope.toggleLayerNode(this)">
+              <span><span class="layer-arrow">▼</span> ${this.escapeHtml(layer.name)}</span>
+              <span class="text-muted">${this.escapeHtml(layer.name)}</span>
+            </div>
+            <div class="layer-children">${fields}</div>
+          </div>
+        `;
+      }).join("");
+      container.innerHTML = frameHtml + scapyHtml;
+      return;
+    }
+
+    // Fallback for browser-parsed binary PCAP frames (only real decoded fields)
+    let layersHtml = frameHtml;
+    if (packet.srcMac || packet.dstMac) {
+      layersHtml += `
         <div class="layer-tree-item">
           <div class="layer-header" onclick="window.netscope.toggleLayerNode(this)">
-            <span><span class="layer-arrow">▼</span> Address Resolution Protocol (${packet.info.includes("Who has") ? "request" : "reply"})</span>
-            <span class="text-muted">ARP</span>
+            <span><span class="layer-arrow">▼</span> Ethernet II, Src: ${this.escapeHtml(packet.srcMac || "N/A")}, Dst: ${this.escapeHtml(packet.dstMac || "N/A")}</span>
+            <span class="text-muted">Ethernet</span>
           </div>
           <div class="layer-children">
-            <div class="layer-field">Hardware type: Ethernet (1)</div>
-            <div class="layer-field">Protocol type: IPv4 (0x0800)</div>
-            <div class="layer-field">Hardware size: 6 &bull; Protocol size: 4</div>
-            <div class="layer-field">Sender MAC address: ${this.escapeHtml(packet.srcMac)}</div>
-            <div class="layer-field">Sender IP address: ${this.escapeHtml(packet.src)}</div>
-            <div class="layer-field">Target MAC address: ${this.escapeHtml(packet.dstMac)}</div>
-            <div class="layer-field">Target IP address: ${this.escapeHtml(packet.dst)}</div>
+            <div class="layer-field">Source MAC: ${this.escapeHtml(packet.srcMac || "N/A")}</div>
+            <div class="layer-field">Destination MAC: ${this.escapeHtml(packet.dstMac || "N/A")}</div>
           </div>
         </div>
       `;
-    } else {
-      const isV6 = packet.src.includes(":") || packet.dst.includes(":");
-      const ipProtoCode = (packet.proto === "UDP" || packet.proto === "DNS") ? "UDP (17)"
-        : packet.proto === "ICMP" ? "ICMP (1)" : "TCP (6)";
+    }
 
-      networkAndTransportHtml += `
+    if (packet.proto === "ARP") {
+      layersHtml += `
+        <div class="layer-tree-item">
+          <div class="layer-header" onclick="window.netscope.toggleLayerNode(this)">
+            <span><span class="layer-arrow">▼</span> Address Resolution Protocol (${this.escapeHtml(packet.info)})</span>
+            <span class="text-muted">ARP</span>
+          </div>
+          <div class="layer-children">
+            <div class="layer-field">Sender IP: ${this.escapeHtml(packet.src)}</div>
+            <div class="layer-field">Target IP: ${this.escapeHtml(packet.dst)}</div>
+          </div>
+        </div>
+      `;
+    } else if (packet.src !== "N/A" || packet.dst !== "N/A") {
+      const isV6 = packet.src.includes(":") || packet.dst.includes(":");
+      layersHtml += `
         <div class="layer-tree-item">
           <div class="layer-header" onclick="window.netscope.toggleLayerNode(this)">
             <span><span class="layer-arrow">▼</span> Internet Protocol ${isV6 ? "Version 6" : "Version 4"}, Src: ${this.escapeHtml(packet.src)}, Dst: ${this.escapeHtml(packet.dst)}</span>
             <span class="text-muted">${isV6 ? "IPv6" : "IPv4"}</span>
           </div>
           <div class="layer-children">
-            <div class="layer-field">Version: ${isV6 ? 6 : 4}</div>
-            <div class="layer-field">Header Length: ${isV6 ? 40 : 20} bytes</div>
-            <div class="layer-field">Total Length: ${packet.len} bytes</div>
-            <div class="layer-field">Identification: ${packet.ipId}</div>
-            <div class="layer-field">Time to Live (TTL): ${packet.ttl}</div>
-            <div class="layer-field">Protocol: ${ipProtoCode}</div>
-            <div class="layer-field">Header Checksum: ${packet.checksum} [verified]</div>
             <div class="layer-field">Source Address: ${this.escapeHtml(packet.src)}</div>
             <div class="layer-field">Destination Address: ${this.escapeHtml(packet.dst)}</div>
           </div>
         </div>
       `;
-
-      if (packet.proto === "TCP" || packet.proto === "HTTP" || packet.proto === "TLS") {
-        networkAndTransportHtml += `
-          <div class="layer-tree-item">
-            <div class="layer-header" onclick="window.netscope.toggleLayerNode(this)">
-              <span><span class="layer-arrow">▼</span> Transmission Control Protocol, Src Port: ${packet.sport ?? "N/A"}, Dst Port: ${packet.dport ?? "N/A"}</span>
-              <span class="text-muted">TCP</span>
-            </div>
-            <div class="layer-children">
-              <div class="layer-field">Source Port: ${packet.sport ?? "N/A"}</div>
-              <div class="layer-field">Destination Port: ${packet.dport ?? "N/A"}</div>
-              <div class="layer-field">Flags: ${this.escapeHtml(packet.flags || "ACK")}</div>
-              <div class="layer-field">Payload Length: ${Math.max(0, packet.len - 54)} bytes</div>
-              <div class="layer-field">Checksum: ${packet.checksum} [correct]</div>
-            </div>
-          </div>
-        `;
-      } else if (packet.proto === "UDP" || packet.proto === "DNS") {
-        networkAndTransportHtml += `
-          <div class="layer-tree-item">
-            <div class="layer-header" onclick="window.netscope.toggleLayerNode(this)">
-              <span><span class="layer-arrow">▼</span> User Datagram Protocol, Src Port: ${packet.sport ?? "N/A"}, Dst Port: ${packet.dport ?? "N/A"}</span>
-              <span class="text-muted">UDP</span>
-            </div>
-            <div class="layer-children">
-              <div class="layer-field">Source Port: ${packet.sport ?? "N/A"}</div>
-              <div class="layer-field">Destination Port: ${packet.dport ?? "N/A"}</div>
-              <div class="layer-field">Length: ${Math.max(8, packet.len - 34)} bytes</div>
-              <div class="layer-field">Checksum: ${packet.checksum} [verified]</div>
-            </div>
-          </div>
-        `;
-      }
-
-      if (["DNS", "HTTP", "TLS", "ICMP"].includes(packet.proto)) {
-        networkAndTransportHtml += `
-          <div class="layer-tree-item">
-            <div class="layer-header" onclick="window.netscope.toggleLayerNode(this)">
-              <span><span class="layer-arrow">▼</span> ${this.escapeHtml(packet.proto)} Application / Control Layer</span>
-              <span class="text-muted">${this.escapeHtml(packet.proto)}</span>
-            </div>
-            <div class="layer-children">
-              <div class="layer-field">Decoded Info: ${this.escapeHtml(packet.info)}</div>
-              <div class="layer-field">Payload Size: ${Math.max(0, packet.len - 54)} bytes</div>
-            </div>
-          </div>
-        `;
-      }
     }
 
-    container.innerHTML = `
-      <div class="layer-tree-item">
-        <div class="layer-header" onclick="window.netscope.toggleLayerNode(this)">
-          <span><span class="layer-arrow">▼</span> Frame ${packet.id}: ${packet.len} bytes on wire (${packet.len * 8} bits) on ${this.escapeHtml(this.currentInterface)}</span>
-          <span class="text-muted">Frame</span>
+    if (packet.sport !== null || packet.dport !== null) {
+      const tProto = ["UDP", "DNS"].includes(packet.proto) ? "UDP" : "TCP";
+      layersHtml += `
+        <div class="layer-tree-item">
+          <div class="layer-header" onclick="window.netscope.toggleLayerNode(this)">
+            <span><span class="layer-arrow">▼</span> ${tProto}, Src Port: ${packet.sport ?? "N/A"}, Dst Port: ${packet.dport ?? "N/A"}</span>
+            <span class="text-muted">${tProto}</span>
+          </div>
+          <div class="layer-children">
+            <div class="layer-field">Source Port: ${packet.sport ?? "N/A"}</div>
+            <div class="layer-field">Destination Port: ${packet.dport ?? "N/A"}</div>
+            ${packet.flags ? `<div class="layer-field">Flags: ${this.escapeHtml(packet.flags)}</div>` : ""}
+          </div>
         </div>
-        <div class="layer-children">
-          <div class="layer-field">Arrival Time: ${this.escapeHtml(packet.time)}</div>
-          <div class="layer-field">Epoch Time: ${packet.epoch} seconds</div>
-          <div class="layer-field">Frame Number: ${packet.id}</div>
-          <div class="layer-field">Frame Length: ${packet.len} bytes (${packet.len * 8} bits)</div>
-        </div>
-      </div>
-
-      <div class="layer-tree-item">
-        <div class="layer-header" onclick="window.netscope.toggleLayerNode(this)">
-          <span><span class="layer-arrow">▼</span> Ethernet II, Src: ${this.escapeHtml(packet.srcMac)}, Dst: ${this.escapeHtml(packet.dstMac)}</span>
-          <span class="text-muted">Ethernet</span>
-        </div>
-        <div class="layer-children">
-          <div class="layer-field">Destination MAC: ${this.escapeHtml(packet.dstMac)}</div>
-          <div class="layer-field">Source MAC: ${this.escapeHtml(packet.srcMac)}</div>
-          <div class="layer-field">EtherType: ${packet.proto === "ARP" ? "ARP (0x0806)" : (packet.src.includes(":") ? "IPv6 (0x86dd)" : "IPv4 (0x0800)")}</div>
-        </div>
-      </div>
-
-      ${networkAndTransportHtml}
-    `;
-  }
-
-  generateHexDumpPayload(packet, id) {
-    const textSource = packet.payloadText || `NETSCOPE_PKT_${id}_${packet.proto}_${packet.src}_TO_${packet.dst}_${packet.info || "DATA"}`;
-    const raw = [];
-    const targetLen = Math.min(Math.max(packet.len || 64, 32), 128);
-    for (let i = 0; i < targetLen; i++) {
-      if (i < textSource.length) {
-        raw.push(textSource.charCodeAt(i) & 0xff);
-      } else {
-        raw.push((i * 37 + id * 13) & 0xff);
-      }
+      `;
     }
-    return raw;
+
+    container.innerHTML = layersHtml;
   }
 
   renderHexDumpView(packet) {
@@ -715,8 +794,12 @@ class NetScopeEngine {
     if (!container) return;
 
     const bytes = packet.rawBytes || [];
-    let rowsHtml = "";
+    if (bytes.length === 0) {
+      container.innerHTML = `<div class="text-muted" style="padding: 16px;">No raw byte payload present in this record.</div>`;
+      return;
+    }
 
+    let rowsHtml = "";
     for (let offset = 0; offset < bytes.length; offset += 16) {
       const slice = bytes.slice(offset, offset + 16);
       const offsetHex = offset.toString(16).padStart(4, "0");
@@ -751,8 +834,36 @@ class NetScopeEngine {
   }
 
   // =========================================================
-  // I/O PERFORMANCE GRAPHS (THROUGHPUT + PPS + BREAKDOWN)
+  // REAL I/O PERFORMANCE GRAPHS (EPOCH BUCKETED)
   // =========================================================
+  rebuildTelemetryBuckets() {
+    this.throughputHistory = Array(30).fill(0);
+    this.ppsHistory = Array(30).fill(0);
+
+    if (this.packets.length === 0) return;
+
+    let maxSec = 0;
+    const perSecBytes = new Map();
+    const perSecPkts = new Map();
+
+    for (const pkt of this.packets) {
+      const sec = Math.floor(Number(pkt.epoch) || 0);
+      if (sec <= 0) continue;
+      if (sec > maxSec) maxSec = sec;
+      perSecBytes.set(sec, (perSecBytes.get(sec) || 0) + (pkt.len || 0));
+      perSecPkts.set(sec, (perSecPkts.get(sec) || 0) + 1);
+    }
+
+    if (maxSec === 0) return;
+
+    const startSec = maxSec - 29;
+    for (let i = 0; i < 30; i++) {
+      const s = startSec + i;
+      this.throughputHistory[i] = Number(((perSecBytes.get(s) || 0) / 1024).toFixed(2));
+      this.ppsHistory[i] = perSecPkts.get(s) || 0;
+    }
+  }
+
   initIOGraphs() {
     this.renderTelemetryGraphs();
   }
@@ -777,10 +888,9 @@ class NetScopeEngine {
     const plotW = Math.max(50, w - padLeft - padRight);
     const plotH = Math.max(50, h - padTop - padBottom);
 
-    const maxKB = Math.max(...this.throughputHistory, 2);
-    const maxPPS = Math.max(...this.ppsHistory, 5);
+    const maxKB = Math.max(...this.throughputHistory, 1);
+    const maxPPS = Math.max(...this.ppsHistory, 1);
 
-    // Grid lines & Y-axis labels
     ctx.strokeStyle = "rgba(45, 60, 90, 0.35)";
     ctx.lineWidth = 1;
     ctx.font = "11px JetBrains Mono, monospace";
@@ -802,16 +912,14 @@ class NetScopeEngine {
       ctx.fillText(String(ppsVal), w - padRight + 6, y + 4);
     }
 
-    // X-axis time ticks
     ctx.fillStyle = "#64748b";
     ctx.textAlign = "center";
     ctx.fillText("-30s", padLeft, h - 8);
     ctx.fillText("-15s", padLeft + plotW / 2, h - 8);
-    ctx.fillText("Now", w - padRight, h - 8);
+    ctx.fillText("Latest", w - padRight, h - 8);
 
     const stepX = plotW / (this.throughputHistory.length - 1);
 
-    // Throughput Curve (Cyan) + Area Fill
     ctx.beginPath();
     ctx.strokeStyle = "#00f0ff";
     ctx.lineWidth = 2.5;
@@ -829,7 +937,6 @@ class NetScopeEngine {
     ctx.fillStyle = "rgba(0, 240, 255, 0.09)";
     ctx.fill();
 
-    // PPS Curve (Purple)
     ctx.beginPath();
     ctx.strokeStyle = "#a78bfa";
     ctx.lineWidth = 2;
@@ -841,7 +948,6 @@ class NetScopeEngine {
     });
     ctx.stroke();
 
-    // Live KPI Summary
     const latestKB = this.throughputHistory[this.throughputHistory.length - 1] || 0;
     const latestPPS = this.ppsHistory[this.ppsHistory.length - 1] || 0;
     const summaryEl = document.getElementById("ioGraphStatsSummary");
@@ -869,7 +975,7 @@ class NetScopeEngine {
 
     let html = "";
     for (const [proto, count] of Object.entries(this.protocolCounts)) {
-      const pct = Math.round((count / total) * 100);
+      const pct = this.packets.length ? Math.round((count / total) * 100) : 0;
       html += `
         <div style="margin-bottom: 12px;">
           <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 4px;">
@@ -886,13 +992,17 @@ class NetScopeEngine {
   }
 
   // =========================================================
-  // GEOIP MAP (ALL SRC IP & DST IP PLOTTING + FLOWS)
+  // REAL GEOIP MAP (MAXMIND GEOLITE2 + LIVE IPWHO.IS)
   // =========================================================
   isPrivateIP(ip) {
-    if (!ip) return true;
-    if (ip === "localhost" || ip === "::1" || ip.startsWith("fe80:") || ip.startsWith("fc") || ip.startsWith("fd")) return true;
+    if (!ip || ip === "N/A") return true;
+    const lower = ip.toLowerCase();
+    if (lower === "localhost" || lower === "::1" || lower.startsWith("fe80:") || lower.startsWith("fc") || lower.startsWith("fd") || lower.startsWith("ff")) {
+      return true;
+    }
+    if (ip.includes(":")) return false; // Public IPv6
     const parts = ip.split(".");
-    if (parts.length !== 4) return false;
+    if (parts.length !== 4) return true;
     const [a, b] = parts.map(Number);
     if (Number.isNaN(a) || Number.isNaN(b)) return true;
     if (a === 10 || a === 127 || a === 0) return true;
@@ -903,66 +1013,83 @@ class NetScopeEngine {
     return false;
   }
 
-  getGeoCoordsForIP(ip) {
-    if (!ip) return null;
-    if (this.isPrivateIP(ip)) {
-      // Deterministic tiny offset around Local LAN Gateway so multiple local Src/Dst IPs don't overlap identically
-      let hash = 0;
-      for (let i = 0; i < ip.length; i++) hash = (hash * 31 + ip.charCodeAt(i)) & 0xffff;
-      const dLat = ((hash % 17) - 8) * 0.04;
-      const dLng = (((hash >> 4) % 17) - 8) * 0.04;
-      return {
-        lat: 37.7749 + dLat,
-        lng: -122.4194 + dLng,
-        city: "Local LAN Subnet",
-        country: "Private Network",
-        org: "Local Area Network",
-        threat: "Local"
-      };
-    }
-
-    if (this.geoCache[ip]) {
-      return this.geoCache[ip];
-    }
-
-    // Fallback deterministic location until live lookup completes
-    let h = 0;
-    for (let i = 0; i < ip.length; i++) h = (h * 33 + ip.charCodeAt(i)) & 0xffff;
-    return {
-      lat: ((h % 110) - 50),
-      lng: (((h >> 5) % 280) - 140),
-      city: "Resolving GeoIP...",
-      country: "Public Internet",
-      org: "Public ASN",
-      threat: "Low",
-      pending: true
-    };
-  }
-
-  async resolveGeoIP(ip) {
-    if (!ip || this.isPrivateIP(ip) || this.geoCache[ip] || this.pendingGeoLookups.has(ip)) return;
-    if (this.pendingGeoLookups.size > 15) return; // avoid flooding API on massive PCAPs
-    this.pendingGeoLookups.add(ip);
-
+  async resolveLocalPublicGeo() {
+    if (this.localPublicGeo) return;
     try {
-      const resp = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`);
-      if (!resp.ok) throw new Error("GeoIP lookup failed");
+      const resp = await fetch("https://ipwho.is/");
+      if (!resp.ok) return;
       const data = await resp.json();
       if (data && data.success && typeof data.latitude === "number" && typeof data.longitude === "number") {
-        this.geoCache[ip] = {
+        this.localPublicGeo = {
+          ip: data.ip,
           lat: data.latitude,
           lng: data.longitude,
-          city: data.city ? `${data.city}, ${data.country_code || ""}` : (data.country || "Unknown"),
-          country: data.country || "Unknown",
-          org: (data.connection && (data.connection.org || data.connection.isp)) || "Public ASN",
-          threat: "Low"
+          city: data.city ? `${data.city}, ${data.country_code || ""}` : (data.country || "Local Host"),
+          country: data.country || "",
+          org: (data.connection && (data.connection.isp || data.connection.org)) || "Local ISP"
         };
         if (this.leafletMap && document.getElementById("tab-geoip")?.classList.contains("active")) {
           this.updateGeoIPMap(false);
         }
       }
     } catch (_) {
-      // Keep deterministic fallback silently if offline or rate-limited
+      // Remain null if offline; never invent fake coordinates
+    }
+  }
+
+  getGeoCoordsForIP(ip) {
+    if (!ip || ip === "N/A") return null;
+
+    if (this.isPrivateIP(ip)) {
+      if (!this.localPublicGeo) return null;
+      return {
+        lat: this.localPublicGeo.lat,
+        lng: this.localPublicGeo.lng,
+        city: `${this.localPublicGeo.city} (LAN)`,
+        country: this.localPublicGeo.country,
+        org: this.localPublicGeo.org,
+        isPrivate: true
+      };
+    }
+
+    return this.geoCache[ip] || null;
+  }
+
+  async resolveGeoIP(ip) {
+    if (!ip || this.isPrivateIP(ip) || this.geoCache[ip] !== undefined || this.pendingGeoLookups.has(ip)) return;
+    if (this.pendingGeoLookups.size > 20) return;
+    this.pendingGeoLookups.add(ip);
+
+    try {
+      let resolved = null;
+      if (this.agentConnected) {
+        const resp = await fetch(`${this.getAgentHttpBase()}/api/geoip/${encodeURIComponent(ip)}`);
+        if (resp.ok) {
+          const d = await resp.json();
+          if (d && d.geo) resolved = d.geo;
+        }
+      }
+      if (!resolved) {
+        const resp = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.success && typeof data.latitude === "number" && typeof data.longitude === "number") {
+            resolved = {
+              lat: data.latitude,
+              lng: data.longitude,
+              city: data.city ? `${data.city}, ${data.country_code || ""}` : (data.country || "Unknown"),
+              country: data.country || "Unknown",
+              org: (data.connection && (data.connection.org || data.connection.isp)) || "Public ASN"
+            };
+          }
+        }
+      }
+      this.geoCache[ip] = resolved;
+      if (resolved && this.leafletMap && document.getElementById("tab-geoip")?.classList.contains("active")) {
+        this.updateGeoIPMap(false);
+      }
+    } catch (_) {
+      this.geoCache[ip] = null;
     } finally {
       this.pendingGeoLookups.delete(ip);
     }
@@ -974,7 +1101,7 @@ class NetScopeEngine {
     if (!mapElement || typeof L === "undefined") return;
 
     this.leafletMap = L.map("geoipMap", {
-      center: [25, 10],
+      center: [20, 0],
       zoom: 2,
       minZoom: 2,
       maxZoom: 12
@@ -995,7 +1122,7 @@ class NetScopeEngine {
     this.mapLayerGroup.clearLayers();
     this.mapMarkersByIp.clear();
 
-    const packetsToMap = this.filteredPackets.length > 0 || this.currentFilter ? this.filteredPackets : this.packets;
+    const packetsToMap = this.currentFilter ? this.filteredPackets : this.packets;
     const ipStats = new Map();
     const flows = new Map();
 
@@ -1016,7 +1143,7 @@ class NetScopeEngine {
     };
 
     for (const pkt of packetsToMap) {
-      if (!pkt.src || !pkt.dst) continue;
+      if (!pkt.src || !pkt.dst || pkt.src === "N/A" || pkt.dst === "N/A") continue;
 
       const sStat = ensureIpStat(pkt.src);
       sStat.isSrc = true;
@@ -1040,49 +1167,40 @@ class NetScopeEngine {
       f.protocols.add(pkt.proto);
     }
 
-    // Filter nodes by mapFilterMode ('both' | 'src' | 'dst')
     const visibleNodes = [];
     let srcCount = 0;
     let dstCount = 0;
-    let threatCount = 0;
+    let unresolvedCount = 0;
 
     for (const stat of ipStats.values()) {
-      if (stat.isSrc) srcCount++;
-      if (stat.isDst) dstCount++;
-
       const include =
         this.mapFilterMode === "both" ||
         (this.mapFilterMode === "src" && stat.isSrc) ||
         (this.mapFilterMode === "dst" && stat.isDst);
 
-      if (!include || !stat.geo) continue;
+      if (!include) continue;
+      if (stat.isSrc) srcCount++;
+      if (stat.isDst) dstCount++;
 
-      const isThreat = stat.geo.threat === "Critical" || stat.geo.threat === "High";
-      if (isThreat) threatCount++;
+      if (!stat.geo) {
+        unresolvedCount++;
+        continue;
+      }
       visibleNodes.push(stat);
     }
 
-    // Draw Src -> Dst Polylines first (underneath pins)
     let visibleFlowsCount = 0;
     if (this.mapShowFlows) {
       for (const flow of flows.values()) {
         const sStat = ipStats.get(flow.src);
         const dStat = ipStats.get(flow.dst);
         if (!sStat?.geo || !dStat?.geo) continue;
-        if (flow.src === flow.dst) continue;
-
-        const srcVisible = this.mapFilterMode === "both" || this.mapFilterMode === "src";
-        const dstVisible = this.mapFilterMode === "both" || this.mapFilterMode === "dst";
-        if (!srcVisible && !dstVisible) continue;
+        if (sStat.geo.lat === dStat.geo.lat && sStat.geo.lng === dStat.geo.lng) continue;
 
         visibleFlowsCount++;
-        const sThreat = sStat.geo.threat === "Critical" || sStat.geo.threat === "High";
-        const dThreat = dStat.geo.threat === "Critical" || dStat.geo.threat === "High";
-        const lineColor = (sThreat || dThreat) ? "#f43f5e" : "#00f0ff";
-
         const line = L.polyline(
           [[sStat.geo.lat, sStat.geo.lng], [dStat.geo.lat, dStat.geo.lng]],
-          { color: lineColor, weight: Math.min(4, 1.5 + Math.log2(flow.count + 1) * 0.6), opacity: 0.6, dashArray: "5, 6" }
+          { color: "#00f0ff", weight: Math.min(4, 1.5 + Math.log2(flow.count + 1) * 0.6), opacity: 0.6, dashArray: "5, 6" }
         );
         line.bindPopup(`
           <div style="font-family: sans-serif; color: #111; min-width: 190px;">
@@ -1097,17 +1215,12 @@ class NetScopeEngine {
       }
     }
 
-    // Plot Markers for every visible Src/Dst IP
     const boundsLatLngs = [];
     for (const stat of visibleNodes) {
       const geo = stat.geo;
       const role = stat.isSrc && stat.isDst ? "both" : (stat.isSrc ? "src" : "dst");
       const roleLabel = role === "both" ? "Source & Destination IP" : (role === "src" ? "Source IP" : "Destination IP");
-      const isThreat = geo.threat === "Critical" || geo.threat === "High";
-
-      const pinColor = isThreat ? "#f43f5e"
-        : role === "both" ? "#10b981"
-        : role === "src" ? "#3b82f6" : "#f59e0b";
+      const pinColor = role === "both" ? "#10b981" : (role === "src" ? "#3b82f6" : "#f59e0b");
 
       const customIcon = L.divIcon({
         className: "custom-map-pin",
@@ -1121,11 +1234,10 @@ class NetScopeEngine {
         <div style="font-family: sans-serif; color: #111; min-width: 210px;">
           <h4 style="margin: 0 0 4px 0; color: #0284c7;">${this.escapeHtml(stat.ip)}</h4>
           <p style="margin: 2px 0;"><strong>Role:</strong> <span style="color: ${pinColor}; font-weight: 700;">${roleLabel}</span></p>
-          <p style="margin: 2px 0;"><strong>Location:</strong> ${this.escapeHtml(geo.city)} (${this.escapeHtml(geo.country)})</p>
-          <p style="margin: 2px 0;"><strong>Org / ASN:</strong> ${this.escapeHtml(geo.org)}</p>
+          <p style="margin: 2px 0;"><strong>Location:</strong> ${this.escapeHtml(geo.city)}${geo.country ? ` (${this.escapeHtml(geo.country)})` : ""}</p>
+          <p style="margin: 2px 0;"><strong>Source:</strong> ${this.escapeHtml(geo.org)}</p>
           <p style="margin: 2px 0;"><strong>Packets:</strong> ${stat.sentPkts} sent / ${stat.recvPkts} recv</p>
           <p style="margin: 2px 0;"><strong>Protocols:</strong> ${Array.from(stat.protocols).join(", ")}</p>
-          <p style="margin: 2px 0;"><strong>Threat Level:</strong> <span style="color: ${isThreat ? "#e11d48" : "#059669"}; font-weight: 700;">${this.escapeHtml(geo.threat)}</span></p>
         </div>
       `);
       marker.addTo(this.mapLayerGroup);
@@ -1133,19 +1245,18 @@ class NetScopeEngine {
       boundsLatLngs.push([geo.lat, geo.lng]);
     }
 
-    // Update Map Overlay Stats & Directory
     const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.innerText = txt; };
     setTxt("mapTotalIpsCount", `${visibleNodes.length} IPs`);
     setTxt("mapSrcIpsCount", String(srcCount));
     setTxt("mapDstIpsCount", String(dstCount));
     setTxt("mapFlowCount", String(visibleFlowsCount));
-    setTxt("mapThreatCount", String(threatCount));
+    setTxt("mapUnresolvedCount", String(unresolvedCount));
     setTxt("mapTabBadge", `${visibleNodes.length} IPs`);
 
     const dirEl = document.getElementById("mapIpDirectoryList");
     if (dirEl) {
       if (visibleNodes.length === 0) {
-        dirEl.innerHTML = `<div class="text-muted" style="font-size: 0.75rem; padding: 6px 0;">No IPs to plot. Capture or upload packets.</div>`;
+        dirEl.innerHTML = `<div class="text-muted" style="font-size: 0.75rem; padding: 6px 0;">No geolocated IPs yet. Capture live traffic or upload a PCAP.</div>`;
       } else {
         visibleNodes.sort((a, b) => (b.sentPkts + b.recvPkts) - (a.sentPkts + a.recvPkts));
         dirEl.innerHTML = visibleNodes.map(stat => {
@@ -1185,47 +1296,32 @@ class NetScopeEngine {
   }
 
   // =========================================================
-  // DEVICE MANAGER (DYNAMIC ARP & LAN TRACKING)
+  // DEVICE MANAGER (REAL LAN ARP / TRAFFIC DISCOVERY)
   // =========================================================
-  lookupMacForIp(ip) {
-    const found = this.devices.find(d => d.ip === ip);
-    return found ? found.mac : null;
-  }
-
   trackDeviceFromPacket(pkt) {
     const endpoints = [
       { ip: pkt.src, mac: pkt.srcMac },
       { ip: pkt.dst, mac: pkt.dstMac }
     ];
-    let changed = false;
-
     for (const ep of endpoints) {
-      if (!ep.ip || !this.isPrivateIP(ep.ip) || ep.ip === "127.0.0.1" || ep.ip.endsWith(".255")) continue;
-      let existing = this.devices.find(d => d.ip === ep.ip);
+      if (!ep.ip || !this.isPrivateIP(ep.ip) || ep.ip === "127.0.0.1" || ep.ip.endsWith(".255") || ep.ip === "N/A") continue;
+      if (!ep.mac || ep.mac === "ff:ff:ff:ff:ff:ff") continue;
+
+      let existing = this.devices.find(d => d.mac === ep.mac);
       if (existing) {
+        existing.ip = ep.ip;
         existing.packets++;
-        existing.lastSeen = "Just now";
-        changed = true;
+        existing.lastSeen = pkt.time || "Just now";
       } else {
-        const suffix = ep.ip.split(".").slice(2).map(n => Number(n).toString(16).padStart(2, "0")).join(":");
         this.devices.push({
           ip: ep.ip,
-          mac: (ep.mac && ep.mac !== "ff:ff:ff:ff:ff:ff") ? ep.mac : `02:42:AC:11:${suffix.toUpperCase()}`,
-          vendor: "Detected LAN Host",
-          hostname: `host-${ep.ip.replace(/\./g, "-")}.local`,
+          mac: ep.mac,
+          vendor: "OUI Lookup via Agent",
+          hostname: "",
           trusted: false,
           packets: 1,
-          lastSeen: "Just now"
+          lastSeen: pkt.time || "Just now"
         });
-        changed = true;
-      }
-    }
-
-    if (changed) {
-      const badge = document.getElementById("devicesTabBadge");
-      if (badge) badge.innerText = `${this.devices.length} Detected`;
-      if (document.getElementById("tab-devices")?.classList.contains("active")) {
-        this.renderDeviceManager();
       }
     }
   }
@@ -1237,22 +1333,27 @@ class NetScopeEngine {
     const tbody = document.getElementById("devicesTableBody");
     if (!tbody) return;
 
+    if (this.devices.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 28px; color: var(--text-muted);">No LAN devices observed yet. Capture live traffic, click Rescan Subnet with the Agent connected, or upload a PCAP.</td></tr>`;
+      return;
+    }
+
     tbody.innerHTML = this.devices.map((d, index) => {
       const trustClass = d.trusted ? "trusted-yes" : "trusted-no";
-      const trustText = d.trusted ? "Verified Trusted" : "Untrusted / Alert";
-      const btnAction = d.trusted ? "Revoke Trust" : "Mark Trusted";
+      const trustText = d.trusted ? "Known / Trusted" : "New / Untrusted";
+      const btnAction = d.trusted ? "Trusted" : "Mark Trusted";
 
       return `
         <tr>
           <td><strong>${this.escapeHtml(d.ip)}</strong></td>
           <td><code>${this.escapeHtml(d.mac)}</code></td>
-          <td>${this.escapeHtml(d.vendor)}</td>
-          <td>${this.escapeHtml(d.hostname)}</td>
+          <td>${this.escapeHtml(d.vendor || "Unknown")}</td>
+          <td>${this.escapeHtml(d.hostname || "—")}</td>
           <td><span class="device-trust-badge ${trustClass}">${trustText}</span></td>
           <td>${d.packets} pkts</td>
           <td>${this.escapeHtml(d.lastSeen)}</td>
           <td>
-            <button class="btn btn-outline btn-sm" onclick="window.netscope.toggleDeviceTrust(${index})">
+            <button class="btn btn-outline btn-sm" ${d.trusted ? "disabled" : ""} onclick="window.netscope.toggleDeviceTrust(${index})">
               ${btnAction}
             </button>
           </td>
@@ -1262,23 +1363,33 @@ class NetScopeEngine {
   }
 
   toggleDeviceTrust(index) {
-    if (this.devices[index]) {
-      this.devices[index].trusted = !this.devices[index].trusted;
-      this.renderDeviceManager();
-      this.showToast(`Updated trust policy for ${this.devices[index].ip}`);
+    const dev = this.devices[index];
+    if (!dev || dev.trusted) return;
+
+    if (this.agentConnected && this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify({ action: "trust_device", mac: dev.mac }));
     }
+    dev.trusted = true;
+    this.renderDeviceManager();
+    this.showToast(`Marked ${dev.mac} (${dev.ip}) as Trusted in known_devices.json`);
   }
 
   rescanDevices() {
-    // Re-sync device packet counts from current capture buffer
-    this.devices.forEach(d => { d.packets = 0; });
+    if (this.agentConnected && this.ws && this.ws.readyState === WebSocket.OPEN) {
+      const ifaceId = document.getElementById("interfaceSelect")?.value || this.currentInterface;
+      this.ws.send(JSON.stringify({ action: "rescan_arp", interface: ifaceId }));
+      this.showToast("Running real ARP subnet scan...");
+      return;
+    }
+
+    this.devices = [];
     this.packets.forEach(p => this.trackDeviceFromPacket(p));
     this.renderDeviceManager();
-    this.showToast(`ARP subnet scan complete — ${this.devices.length} LAN devices active.`);
+    this.showToast(`Scanned loaded packets: ${this.devices.length} LAN devices found.`);
   }
 
   // =========================================================
-  // FOLLOW TCP / CONVERSATION STREAM
+  // FOLLOW TCP / CONVERSATION STREAM (100% REAL PACKETS)
   // =========================================================
   openFollowStreamModal() {
     const modal = document.getElementById("streamModal");
@@ -1292,7 +1403,6 @@ class NetScopeEngine {
       return;
     }
 
-    // Match bidirectional conversation packets
     this.activeStreamPackets = this.packets.filter(p => {
       const samePair =
         (p.src === selected.src && p.dst === selected.dst) ||
@@ -1335,7 +1445,7 @@ class NetScopeEngine {
 
     if (!this.activeStreamPackets.length) {
       if (statsEl) statsEl.innerText = "No packets selected.";
-      streamContent.innerHTML = `<div class="text-muted">Select a packet first to inspect its conversation stream.</div>`;
+      streamContent.innerHTML = `<div class="text-muted">Capture or upload packets and select one to inspect its stream.</div>`;
       return;
     }
 
@@ -1359,7 +1469,7 @@ class NetScopeEngine {
           const asc = slice.map(b => (b >= 32 && b <= 126 ? this.escapeHtml(String.fromCharCode(b)) : ".")).join("");
           lines.push(`${i.toString(16).padStart(4, "0")}  ${hex}  ${asc}`);
         }
-        body = lines.join("<br>");
+        body = lines.join("<br>") || "(no raw bytes)";
       } else {
         const decoded = pkt.payloadText || pkt.info;
         body = this.escapeHtml(decoded).replace(/\r?\n/g, "<br>");
@@ -1374,62 +1484,70 @@ class NetScopeEngine {
   }
 
   // =========================================================
-  // REAL BINARY PCAP / PCAPNG / JSON PARSER
+  // REAL BINARY PCAP / PCAPNG / JSON PARSER & UPLOAD
   // =========================================================
-  handleFileUpload(event) {
+  async handleFileUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
 
     this.showToast(`Parsing capture file: ${file.name}...`);
-    const reader = new FileReader();
 
-    reader.onload = (e) => {
-      try {
-        const buffer = e.target.result;
-        let parsedList = [];
+    try {
+      const lowerName = file.name.toLowerCase();
 
-        if (file.name.toLowerCase().endsWith(".json")) {
-          const text = new TextDecoder().decode(buffer);
-          const json = JSON.parse(text);
-          if (Array.isArray(json)) {
-            parsedList = json;
-          } else if (Array.isArray(json.packets)) {
-            parsedList = json.packets;
-          } else {
-            throw new Error("JSON must contain an array of packet objects.");
-          }
-        } else {
-          parsedList = this.parseBinaryCapture(buffer);
+      // If connected to real Scapy backend and file is .pcap/.pcapng/.cap, use full Scapy + GeoLite2 decoder
+      if (this.agentConnected && !lowerName.endsWith(".json")) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const resp = await fetch(`${this.getAgentHttpBase()}/api/upload/pcap`, {
+          method: "POST",
+          body: formData
+        });
+        if (!resp.ok) {
+          const errJson = await resp.json().catch(() => ({}));
+          throw new Error(errJson.error || `Server error (${resp.status})`);
         }
-
-        if (parsedList.length === 0) {
-          throw new Error("No valid packets found in file.");
-        }
-
-        // Load imported packets cleanly
-        this.stopCapture();
-        this.clearCapture();
-        const limit = Math.min(parsedList.length, 2000);
-        for (let i = 0; i < limit; i++) {
-          this.addPacket(parsedList[i], { batchMode: true });
-        }
-
-        this.applyFilter();
-        this.updateStatsCounters();
-        this.seedTelemetryFromPackets();
-        this.renderDeviceManager();
-        if (this.packets.length > 0) this.selectPacket(this.packets[0].id);
-        if (this.leafletMap) this.updateGeoIPMap(true);
-
-        this.showToast(`Imported ${limit} real packets from ${file.name}!`);
-      } catch (err) {
-        this.showToast(`Error parsing file: ${err.message}`);
-      } finally {
-        event.target.value = "";
+        const data = await resp.json();
+        this.resetLocalBuffers();
+        if (data.localGeo) this.localPublicGeo = data.localGeo;
+        if (Array.isArray(data.devices)) this.devices = data.devices;
+        (data.packets || []).forEach(p => this.ingestRealPacket(p, { batchMode: true }));
+        this.refreshAllViews(true);
+        this.showToast(`Decoded ${data.count} real packets from ${file.name} via Scapy + GeoLite2!`);
+        return;
       }
-    };
 
-    reader.readAsArrayBuffer(file);
+      // Otherwise parse directly in-browser
+      const buffer = await file.arrayBuffer();
+      let parsedList = [];
+
+      if (lowerName.endsWith(".json")) {
+        const text = new TextDecoder().decode(buffer);
+        const json = JSON.parse(text);
+        if (Array.isArray(json)) parsedList = json;
+        else if (Array.isArray(json.packets)) parsedList = json.packets;
+        else throw new Error("JSON must contain an array of packet objects.");
+      } else {
+        parsedList = this.parseBinaryCapture(buffer);
+      }
+
+      if (parsedList.length === 0) {
+        throw new Error("No valid packets found in file.");
+      }
+
+      this.stopCapture();
+      this.resetLocalBuffers();
+      const limit = Math.min(parsedList.length, 5000);
+      for (let i = 0; i < limit; i++) {
+        this.ingestRealPacket(parsedList[i], { batchMode: true });
+      }
+      this.refreshAllViews(true);
+      this.showToast(`Imported ${limit} real packets from ${file.name}!`);
+    } catch (err) {
+      this.showToast(`Error parsing file: ${err.message}`);
+    } finally {
+      event.target.value = "";
+    }
   }
 
   parseBinaryCapture(arrayBuffer) {
@@ -1439,12 +1557,10 @@ class NetScopeEngine {
     const magicBE = view.getUint32(0, false);
     const magicLE = view.getUint32(0, true);
 
-    // PCAPNG Section Header Block (0x0A0D0D0A)
     if (magicBE === 0x0a0d0d0a) {
       return this.parsePcapNg(view);
     }
 
-    // Classic libpcap
     let littleEndian = null;
     let nanoRes = false;
     if (magicLE === 0xa1b2c3d4) { littleEndian = true; }
@@ -1459,7 +1575,7 @@ class NetScopeEngine {
     let offset = 24;
     const packets = [];
 
-    while (offset + 16 <= view.byteLength && packets.length < 2000) {
+    while (offset + 16 <= view.byteLength && packets.length < 5000) {
       const tsSec = view.getUint32(offset, littleEndian);
       const tsSub = view.getUint32(offset + 4, littleEndian);
       const inclLen = view.getUint32(offset + 8, littleEndian);
@@ -1486,22 +1602,27 @@ class NetScopeEngine {
     let offset = 0;
     let linkType = 1;
 
-    while (offset + 12 <= view.byteLength && packets.length < 2000) {
+    while (offset + 12 <= view.byteLength && packets.length < 5000) {
       const blockType = view.getUint32(offset, true);
       const blockLen = view.getUint32(offset + 4, true);
       if (blockLen < 12 || offset + blockLen > view.byteLength) break;
 
       if (blockType === 0x00000001 && offset + 12 <= view.byteLength) {
-        // Interface Description Block
         linkType = view.getUint16(offset + 8, true);
       } else if (blockType === 0x00000006 && blockLen >= 32) {
-        // Enhanced Packet Block
+        const tsHigh = view.getUint32(offset + 12, true);
+        const tsLow = view.getUint32(offset + 16, true);
         const capLen = view.getUint32(offset + 20, true);
         const origLen = view.getUint32(offset + 24, true);
         const dataStart = offset + 28;
+        const tsMicros = tsHigh * 4294967296 + tsLow;
+        const tsSec = tsMicros / 1e6;
+        const d = new Date(tsSec * 1000);
+        const timeStr = d.toTimeString().split(" ")[0] + "." + String(Math.floor((tsMicros % 1e6) / 1000)).padStart(3, "0");
+
         if (dataStart + capLen <= offset + blockLen) {
           const pktBytes = new Uint8Array(view.buffer, view.byteOffset + dataStart, capLen);
-          const decoded = this.decodeLinkFrame(pktBytes, linkType, origLen);
+          const decoded = this.decodeLinkFrame(pktBytes, linkType, origLen, timeStr, tsSec);
           if (decoded) packets.push(decoded);
         }
       }
@@ -1514,11 +1635,10 @@ class NetScopeEngine {
   decodeLinkFrame(bytes, linkType, origLen, timeStr = null, epoch = null) {
     let ipOffset = 0;
     let etherType = 0x0800;
-    let srcMac = "00:00:00:00:00:00";
-    let dstMac = "00:00:00:00:00:00";
+    let srcMac = "";
+    let dstMac = "";
 
     if (linkType === 1) {
-      // Ethernet
       if (bytes.length < 14) return null;
       dstMac = Array.from(bytes.slice(0, 6)).map(b => b.toString(16).padStart(2, "0")).join(":");
       srcMac = Array.from(bytes.slice(6, 12)).map(b => b.toString(16).padStart(2, "0")).join(":");
@@ -1529,28 +1649,25 @@ class NetScopeEngine {
         ipOffset = 18;
       }
     } else if (linkType === 113) {
-      // Linux cooked capture SLL
       if (bytes.length < 16) return null;
       etherType = (bytes[14] << 8) | bytes[15];
       ipOffset = 16;
     } else if (linkType === 101 || linkType === 12) {
-      // Raw IP
       const ver = bytes[0] >> 4;
       etherType = ver === 6 ? 0x86dd : 0x0800;
       ipOffset = 0;
     }
 
     const base = {
-      time: timeStr,
-      epoch: epoch ? epoch.toFixed(6) : undefined,
+      time: timeStr || new Date().toTimeString().split(" ")[0],
+      epoch: epoch ? epoch.toFixed(6) : (Date.now() / 1000).toFixed(6),
       srcMac,
       dstMac,
       len: origLen || bytes.length,
-      rawBytes: Array.from(bytes.slice(0, 128))
+      rawBytes: Array.from(bytes.slice(0, 512))
     };
 
     if (etherType === 0x0806 && bytes.length >= ipOffset + 28) {
-      // ARP
       const op = (bytes[ipOffset + 6] << 8) | bytes[ipOffset + 7];
       const senderMac = Array.from(bytes.slice(ipOffset + 8, ipOffset + 14)).map(b => b.toString(16).padStart(2, "0")).join(":");
       const senderIp = `${bytes[ipOffset + 14]}.${bytes[ipOffset + 15]}.${bytes[ipOffset + 16]}.${bytes[ipOffset + 17]}`;
@@ -1565,22 +1682,15 @@ class NetScopeEngine {
     }
 
     if (etherType === 0x0800 && bytes.length >= ipOffset + 20) {
-      // IPv4
       const ihl = (bytes[ipOffset] & 0x0f) * 4;
-      const ttl = bytes[ipOffset + 8];
       const protoNum = bytes[ipOffset + 9];
-      const ipId = "0x" + ((bytes[ipOffset + 4] << 8) | bytes[ipOffset + 5]).toString(16).padStart(4, "0");
       const src = `${bytes[ipOffset + 12]}.${bytes[ipOffset + 13]}.${bytes[ipOffset + 14]}.${bytes[ipOffset + 15]}`;
       const dst = `${bytes[ipOffset + 16]}.${bytes[ipOffset + 17]}.${bytes[ipOffset + 18]}.${bytes[ipOffset + 19]}`;
-      const tOffset = ipOffset + ihl;
-
-      return this._decodeTransport(bytes, tOffset, protoNum, { ...base, src, dst, ttl, ipId });
+      return this._decodeTransport(bytes, ipOffset + ihl, protoNum, { ...base, src, dst });
     }
 
     if (etherType === 0x86dd && bytes.length >= ipOffset + 40) {
-      // IPv6
       const nh = bytes[ipOffset + 6];
-      const ttl = bytes[ipOffset + 7];
       const fmtV6 = (start) => {
         const groups = [];
         for (let i = 0; i < 16; i += 2) {
@@ -1590,13 +1700,13 @@ class NetScopeEngine {
       };
       const src = fmtV6(ipOffset + 8);
       const dst = fmtV6(ipOffset + 24);
-      return this._decodeTransport(bytes, ipOffset + 40, nh, { ...base, src, dst, ttl });
+      return this._decodeTransport(bytes, ipOffset + 40, nh, { ...base, src, dst });
     }
 
     return {
       ...base,
-      src: srcMac,
-      dst: dstMac,
+      src: srcMac || "N/A",
+      dst: dstMac || "N/A",
       proto: "Ethernet",
       info: `EtherType 0x${etherType.toString(16).padStart(4, "0")}`
     };
@@ -1614,10 +1724,10 @@ class NetScopeEngine {
       if (flagsByte & 0x08) flagNames.push("PSH");
       if (flagsByte & 0x01) flagNames.push("FIN");
       if (flagsByte & 0x04) flagNames.push("RST");
-      const flags = flagNames.join(", ") || "NONE";
+      const flags = flagNames.join(", ");
 
       let proto = "TCP";
-      let info = `${sport} -> ${dport} [${flags}]`;
+      let info = `${sport} -> ${dport}${flags ? ` [${flags}]` : ""}`;
       let payloadText = null;
 
       const pStart = tOffset + dataOff;
@@ -1675,12 +1785,24 @@ class NetScopeEngine {
   }
 
   // =========================================================
-  // EXPORT PACKETS
+  // EXPORT REAL .PCAP & JSON
   // =========================================================
+  exportPcap() {
+    if (!this.agentConnected) {
+      this.showToast("Connect Capture Agent to export raw .pcap captures.");
+      return;
+    }
+    if (this.packets.length === 0) {
+      this.showToast("No packets captured yet.");
+      return;
+    }
+    window.location.href = `${this.getAgentHttpBase()}/api/export/pcap`;
+  }
+
   exportPackets() {
     const toExport = this.filteredPackets.length > 0 ? this.filteredPackets : this.packets;
     if (toExport.length === 0) {
-      this.showToast("No packets to export. Capture some traffic first.");
+      this.showToast("No packets to export. Capture or upload traffic first.");
       return;
     }
 
@@ -1694,7 +1816,7 @@ class NetScopeEngine {
     downloadAnchor.remove();
     URL.revokeObjectURL(url);
 
-    this.showToast(`Exported ${toExport.length} packets to JSON`);
+    this.showToast(`Exported ${toExport.length} real packets to JSON`);
   }
 
   escapeHtml(str) {
@@ -1720,7 +1842,7 @@ class NetScopeEngine {
       toast.style.transform = "translateX(40px)";
       toast.style.transition = "all 0.3s";
       setTimeout(() => toast.remove(), 300);
-    }, 3200);
+    }, 3400);
   }
 }
 

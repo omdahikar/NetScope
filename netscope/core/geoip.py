@@ -37,11 +37,14 @@ class GeoIP:
                 return None
 
             response = self.reader.city(ip_address)
+            if response.location.latitude is None or response.location.longitude is None:
+                return None
             location = {
                 "lat": response.location.latitude,
                 "lon": response.location.longitude,
-                "city": response.city.name,
-                "country": response.country.name
+                "city": response.city.name or response.subdivisions.most_specific.name,
+                "country": response.country.name,
+                "country_code": response.country.iso_code,
             }
             return location
         except (AddressNotFoundError, ValueError):

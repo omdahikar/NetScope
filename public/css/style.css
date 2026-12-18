@@ -1397,6 +1397,68 @@ body::before {
 .role-dst { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
 .role-both { background: rgba(16, 185, 129, 0.2); color: #34d399; }
 
+/* Live Capture Agent Connection Bar */
+.ws-agent-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 18px;
+  background: linear-gradient(90deg, rgba(11, 17, 30, 0.98), rgba(15, 23, 42, 0.98));
+  border-bottom: 1px solid var(--border-color);
+  font-size: 0.82rem;
+}
+.agent-conn-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.agent-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+}
+.agent-online {
+  background: rgba(16, 185, 129, 0.16);
+  color: var(--accent-emerald);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+.agent-offline {
+  background: rgba(245, 158, 11, 0.15);
+  color: var(--accent-amber);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+.agent-url-input {
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  padding: 5px 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  width: 220px;
+  outline: none;
+}
+.agent-url-input:focus {
+  border-color: var(--accent-cyan);
+}
+.agent-hint-cmd {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.76rem;
+  color: var(--accent-cyan);
+  background: rgba(0, 240, 255, 0.08);
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(0, 240, 255, 0.2);
+}
+
 .proto-IPv6 { background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); }
 .proto-Ethernet { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.4); }
 
