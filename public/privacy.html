@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy | NetScope Network Traffic Analyzer</title>
+  <meta name="description" content="NetScope Privacy Policy explaining local-first packet capture processing, Google AdSense cookies, Firebase Authentication, GDPR, and CCPA user rights.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://netscope-web.web.app/privacy.html">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7804162911169489" crossorigin="anonymous"></script>
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="nav-brand">
+      <img src="assets/icon.png" alt="NetScope Logo" class="brand-logo-img">
+      <span>NetScope</span>
+      <span class="brand-pulse"></span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/#analyzer">Live Analyzer</a></li>
+      <li><a href="guides.html">Guides</a></li>
+      <li><a href="about.html">About</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <a href="/#analyzer" class="btn btn-primary btn-sm">Launch Analyzer</a>
+    </div>
+  </header>
+
+  <main class="article-wrap">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Home</a> <span>/</span> <span>Privacy Policy</span>
+    </nav>
+
+    <article class="article-card">
+      <h1>Privacy Policy</h1>
+      <div class="article-meta">
+        <span>Effective Date: December 25, 2026</span>
+        <span>Publisher: NetScope Security Labs</span>
+        <span>Domain: netscope-web.web.app</span>
+      </div>
+
+      <p>Your privacy is important to NetScope. This Privacy Policy describes what information is collected, how it is processed, and the choices you have when using the NetScope website, browser-based packet forensics tools, and local Capture Agent.</p>
+
+      <h2>1. Local-First Packet Capture &amp; PCAP Processing</h2>
+      <p>NetScope is designed with a local-first security architecture:</p>
+      <ul>
+        <li><strong>Raw Packets Stay Local:</strong> When you connect the local NetScope Capture Agent (<code>server.py</code>) or upload a <code>.pcap</code>, <code>.pcapng</code>, or <code>.json</code> file in the browser, packet decoding, layer inspection, hex dumps, and TCP stream reassembly execute locally on your machine.</li>
+        <li><strong>No Cloud Payload Storage:</strong> NetScope does not upload, store, or sell raw packet payloads captured from your network interfaces.</li>
+        <li><strong>Private LAN Addresses:</strong> Private IPv4/IPv6 addresses (such as <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, <code>192.168.0.0/16</code>, and loopback addresses) are never transmitted to external GeoIP lookup services.</li>
+      </ul>
+
+      <h2>2. Optional GeoIP Lookup Services</h2>
+      <p>When using the local Capture Agent with the bundled MaxMind <code>GeoLite2-City.mmdb</code> database, GeoIP lookups occur completely offline on your computer. When analyzing uploaded PCAP files in the browser without the local database, public IP addresses may be queried over HTTPS against <code>https://ipwho.is/</code> solely to display approximate geographic coordinates on the interactive map.</p>
+
+      <h2>3. Google AdSense &amp; Third-Party Advertising Cookies</h2>
+      <p>We use <strong>Google AdSense</strong> to display advertisements and support the continued development of free network analysis tools on this website.</p>
+      <ul>
+        <li>Third-party vendors, including Google, use cookies (including the DoubleClick cookie) to serve ads based on a user's prior visits to this website or other websites.</li>
+        <li>Google's use of advertising cookies enables it and its partners to serve ads to users based on their visit to <code>netscope-web.web.app</code> and/or other sites on the Internet.</li>
+        <li>Users may opt out of personalized advertising by visiting <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>. Alternatively, you can opt out of third-party vendors' use of cookies for personalized advertising by visiting <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer">www.aboutads.info</a>.</li>
+      </ul>
+
+      <h2>4. Firebase Authentication &amp; Account Information</h2>
+      <p>If you choose to create an account or sign in using Google OAuth or Email/Password, authentication is securely handled by <strong>Google Firebase Authentication</strong>. We may receive your basic profile identifier, display name, email address, and profile photo URL solely to display your signed-in session state inside the application.</p>
+
+      <h2>5. Log Files &amp; Standard Analytics</h2>
+      <p>Like most standard web hosting services, Firebase Hosting may automatically record non-identifying technical request metadata such as browser type, referring page, timestamps, and approximate network region for security, reliability, and abuse prevention.</p>
+
+      <h2>6. GDPR, CCPA &amp; Your Privacy Rights</h2>
+      <p>Depending on your jurisdiction (including the EEA/UK under GDPR and California under CCPA/CPRA), you may have the right to request access to, correction of, or deletion of personal account data associated with your sign-in, and to object to or opt out of personalized advertising cookies. You can clear local browser data at any time through your browser settings or manage your Google advertising preferences using the links above.</p>
+
+      <h2>7. Children's Information</h2>
+      <p>NetScope is intended for network engineers, cybersecurity learners, and IT professionals. We do not knowingly collect personal identifiable information from children under the age of 13.</p>
+
+      <h2>8. Changes to This Policy</h2>
+      <p>We may update this Privacy Policy periodically as new features or legal requirements arise. Updates will be reflected by the effective date shown at the top of this page.</p>
+
+      <h2>9. Contact Us</h2>
+      <p>If you have questions about this Privacy Policy, please reach us via our <a href="contact.html">Contact page</a> or email <code>omdahikar36@gmail.com</code>.</p>
+    </article>
+  </main>
+
+  <footer class="footer-wrap">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <img src="assets/icon.png" alt="NetScope" style="width: 28px; height: 28px; border-radius: 6px;">
+          <span style="font-size: 1.2rem; font-weight: 800;">NetScope</span>
+        </div>
+        <p>Enterprise Network Packet Forensics, Real-Time Capture, and Deep Traffic Intelligence.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/#analyzer">Web Packet Analyzer</a></li>
+          <li><a href="guides.html">Technical Guides</a></li>
+          <li><a href="/#download">Desktop Software</a></li>
+          <li><a href="/#pricing">Pricing Plans</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Company</h4>
+        <ul>
+          <li><a href="about.html">About NetScope</a></li>
+          <li><a href="contact.html">Contact Us</a></li>
+          <li><a href="sitemap.xml">Sitemap (XML)</a></li>
+          <li><a href="ads.txt">Ads.txt</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="privacy.html">Privacy Policy</a></li>
+          <li><a href="terms.html">Terms of Service</a></li>
+          <li><a href="robots.txt">Robots.txt</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div>&copy; 2026 NetScope Security Labs. All rights reserved.</div>
+      <div>Built for cybersecurity specialists &amp; network engineers worldwide.</div>
+    </div>
+  </footer>
+</body>
+</html>

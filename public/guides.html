@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Networking &amp; Packet Analysis Guides | NetScope</title>
+  <meta name="description" content="In-depth tutorials on TCP handshakes, PCAP and PCAPNG forensics, display filter syntax, ARP rogue device detection, and GeoIP traffic mapping.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://netscope-web.web.app/guides.html">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7804162911169489" crossorigin="anonymous"></script>
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="nav-brand">
+      <img src="assets/icon.png" alt="NetScope Logo" class="brand-logo-img">
+      <span>NetScope</span>
+      <span class="brand-pulse"></span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/#analyzer">Live Analyzer</a></li>
+      <li><a href="guides.html" style="color: var(--accent-cyan);">Guides</a></li>
+      <li><a href="about.html">About</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <a href="/#analyzer" class="btn btn-primary btn-sm">Launch Analyzer</a>
+    </div>
+  </header>
+
+  <main class="guides-hub-wrap">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Home</a> <span>/</span> <span>Guides &amp; Documentation</span>
+    </nav>
+
+    <div class="section-title-wrap" style="text-align: left; margin-left: 0;">
+      <span class="section-badge">Knowledge Base</span>
+      <h1 class="section-title">Networking &amp; Packet Forensics Guides</h1>
+      <p class="section-desc">Practical, hands-on tutorials written for cybersecurity students, network engineers, and incident responders using NetScope, Scapy, and PCAP captures.</p>
+    </div>
+
+    <div class="guides-grid">
+      <a href="guide-tcp-handshake.html" class="guide-card">
+        <span class="guide-tag">Protocol Fundamentals</span>
+        <h3>Understanding the TCP 3-Way Handshake &amp; Teardown in Packet Captures</h3>
+        <p>Learn how to spot SYN, SYN-ACK, ACK, FIN, and RST flags, diagnose connection timeouts, and trace bidirectional TCP streams step by step.</p>
+        <span class="guide-read-more">Read Guide &rarr;</span>
+      </a>
+
+      <a href="guide-pcap-analysis.html" class="guide-card">
+        <span class="guide-tag">Digital Forensics</span>
+        <h3>Complete Guide to Reading PCAP &amp; PCAPNG Files</h3>
+        <p>Explore the binary structure of libpcap and PCAPNG headers, link-layer types (Ethernet, Loopback, Raw IP), and best practices for exporting clean evidence.</p>
+        <span class="guide-read-more">Read Guide &rarr;</span>
+      </a>
+
+      <a href="guide-display-filters.html" class="guide-card">
+        <span class="guide-tag">Cheat Sheet</span>
+        <h3>Display Filter Syntax Reference for NetScope &amp; Packet Analyzers</h3>
+        <p>Master compound boolean filters, IPv4/IPv6 matching, port ranges, numeric length comparisons, and quick protocol triage expressions.</p>
+        <span class="guide-read-more">Read Guide &rarr;</span>
+      </a>
+
+      <a href="guide-arp-geoip-security.html" class="guide-card">
+        <span class="guide-tag">Network Security</span>
+        <h3>Detecting Rogue LAN Devices with ARP Watch &amp; Mapping GeoIP Flows</h3>
+        <p>Identify unfamiliar MAC addresses with IEEE OUI lookups, spot ARP spoofing indicators, and map public source/destination IPs accurately with GeoLite2.</p>
+        <span class="guide-read-more">Read Guide &rarr;</span>
+      </a>
+    </div>
+  </main>
+
+  <footer class="footer-wrap">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <img src="assets/icon.png" alt="NetScope" style="width: 28px; height: 28px; border-radius: 6px;">
+          <span style="font-size: 1.2rem; font-weight: 800;">NetScope</span>
+        </div>
+        <p>Enterprise Network Packet Forensics, Real-Time Capture, and Deep Traffic Intelligence.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/#analyzer">Web Packet Analyzer</a></li>
+          <li><a href="guides.html">Technical Guides</a></li>
+          <li><a href="/#download">Desktop Software</a></li>
+          <li><a href="/#pricing">Pricing Plans</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Company</h4>
+        <ul>
+          <li><a href="about.html">About NetScope</a></li>
+          <li><a href="contact.html">Contact Us</a></li>
+          <li><a href="sitemap.xml">Sitemap (XML)</a></li>
+          <li><a href="ads.txt">Ads.txt</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="privacy.html">Privacy Policy</a></li>
+          <li><a href="terms.html">Terms of Service</a></li>
+          <li><a href="robots.txt">Robots.txt</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div>&copy; 2026 NetScope Security Labs. All rights reserved.</div>
+      <div>Built for cybersecurity specialists &amp; network engineers worldwide.</div>
+    </div>
+  </footer>
+</body>
+</html>

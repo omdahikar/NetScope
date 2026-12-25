@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact Us | NetScope Security Labs</title>
+  <meta name="description" content="Contact the NetScope team for technical support, bug reports, security disclosures, or enterprise licensing inquiries.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://netscope-web.web.app/contact.html">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7804162911169489" crossorigin="anonymous"></script>
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="nav-brand">
+      <img src="assets/icon.png" alt="NetScope Logo" class="brand-logo-img">
+      <span>NetScope</span>
+      <span class="brand-pulse"></span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/#analyzer">Live Analyzer</a></li>
+      <li><a href="guides.html">Guides</a></li>
+      <li><a href="about.html">About</a></li>
+      <li><a href="contact.html" style="color: var(--accent-cyan);">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <a href="/#analyzer" class="btn btn-primary btn-sm">Launch Analyzer</a>
+    </div>
+  </header>
+
+  <main class="article-wrap">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Home</a> <span>/</span> <span>Contact</span>
+    </nav>
+
+    <article class="article-card">
+      <h1>Contact NetScope</h1>
+      <div class="article-meta">
+        <span>Maintainer: Om Dahikar</span>
+        <span>Typical Response: 1–2 Business Days</span>
+      </div>
+
+      <p>Have a question about setting up Npcap on Windows, decoding a complex PCAP capture, reporting a security vulnerability, or requesting an Enterprise deployment? Reach out through any of the channels below.</p>
+
+      <h2>Direct Channels</h2>
+      <ul>
+        <li><strong>Email Support:</strong> <a href="mailto:omdahikar36@gmail.com">omdahikar36@gmail.com</a></li>
+        <li><strong>Bug Reports &amp; Feature Requests:</strong> <a href="https://github.com/omdahikar/NetScope/issues" target="_blank" rel="noopener noreferrer">github.com/omdahikar/NetScope/issues</a></li>
+        <li><strong>Source Repository:</strong> <a href="https://github.com/omdahikar/NetScope" target="_blank" rel="noopener noreferrer">github.com/omdahikar/NetScope</a></li>
+      </ul>
+
+      <h2>Responsible Security Disclosure</h2>
+      <p>If you discover a security vulnerability in the NetScope Capture Agent (<code>server.py</code>), desktop client, or web studio, please email <code>omdahikar36@gmail.com</code> with the subject line <code>[SECURITY] NetScope Report</code> and include steps to reproduce so we can investigate promptly before public disclosure.</p>
+
+      <h2>Send a Quick Message</h2>
+      <form id="contactForm" onsubmit="event.preventDefault(); const n=document.getElementById('cName').value; const e=document.getElementById('cEmail').value; const s=document.getElementById('cSubject').value; const m=document.getElementById('cMsg').value; window.location.href='mailto:omdahikar36@gmail.com?subject='+encodeURIComponent('[NetScope] '+s)+'&body='+encodeURIComponent('Name: '+n+'\nEmail: '+e+'\n\n'+m);">
+        <div class="auth-form-group">
+          <label for="cName">Your Name</label>
+          <input id="cName" type="text" class="auth-input" placeholder="Alex Morgan" required>
+        </div>
+        <div class="auth-form-group">
+          <label for="cEmail">Email Address</label>
+          <input id="cEmail" type="email" class="auth-input" placeholder="you@company.com" required>
+        </div>
+        <div class="auth-form-group">
+          <label for="cSubject">Subject</label>
+          <input id="cSubject" type="text" class="auth-input" placeholder="Support, Bug Report, or Enterprise Inquiry" required>
+        </div>
+        <div class="auth-form-group">
+          <label for="cMsg">Message</label>
+          <textarea id="cMsg" class="auth-input" rows="5" placeholder="Describe your question or issue..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Compose Email &rarr;</button>
+      </form>
+    </article>
+  </main>
+
+  <footer class="footer-wrap">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <img src="assets/icon.png" alt="NetScope" style="width: 28px; height: 28px; border-radius: 6px;">
+          <span style="font-size: 1.2rem; font-weight: 800;">NetScope</span>
+        </div>
+        <p>Enterprise Network Packet Forensics, Real-Time Capture, and Deep Traffic Intelligence.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/#analyzer">Web Packet Analyzer</a></li>
+          <li><a href="guides.html">Technical Guides</a></li>
+          <li><a href="/#download">Desktop Software</a></li>
+          <li><a href="/#pricing">Pricing Plans</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Company</h4>
+        <ul>
+          <li><a href="about.html">About NetScope</a></li>
+          <li><a href="contact.html">Contact Us</a></li>
+          <li><a href="sitemap.xml">Sitemap (XML)</a></li>
+          <li><a href="ads.txt">Ads.txt</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="privacy.html">Privacy Policy</a></li>
+          <li><a href="terms.html">Terms of Service</a></li>
+          <li><a href="robots.txt">Robots.txt</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div>&copy; 2026 NetScope Security Labs. All rights reserved.</div>
+      <div>Built for cybersecurity specialists &amp; network engineers worldwide.</div>
+    </div>
+  </footer>
+</body>
+</html>

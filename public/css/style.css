@@ -1459,6 +1459,190 @@ body::before {
   border: 1px solid rgba(0, 240, 255, 0.2);
 }
 
+/* ===================================================
+   EDITORIAL, GUIDES & LEGAL PAGES (ADSENSE COMPLIANCE)
+   =================================================== */
+.article-wrap {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 50px 24px 80px;
+}
+.guides-hub-wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 50px 24px 80px;
+}
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+.breadcrumb a {
+  color: var(--accent-cyan);
+  text-decoration: none;
+}
+.breadcrumb a:hover {
+  text-decoration: underline;
+}
+.article-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 40px;
+  box-shadow: var(--shadow-card);
+}
+.article-card h1 {
+  font-size: clamp(1.8rem, 3.5vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.2;
+  margin-bottom: 14px;
+  color: var(--text-primary);
+}
+.article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  padding-bottom: 20px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--border-color);
+}
+.article-card h2 {
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin: 30px 0 12px;
+  color: var(--accent-cyan);
+}
+.article-card h3 {
+  font-size: 1.12rem;
+  font-weight: 700;
+  margin: 22px 0 8px;
+  color: var(--text-primary);
+}
+.article-card p {
+  color: var(--text-secondary);
+  margin-bottom: 14px;
+  line-height: 1.75;
+  font-size: 0.98rem;
+}
+.article-card ul, .article-card ol {
+  margin: 10px 0 18px 22px;
+  color: var(--text-secondary);
+  line-height: 1.75;
+}
+.article-card li {
+  margin-bottom: 6px;
+}
+.article-card a {
+  color: var(--accent-cyan);
+}
+.article-card code {
+  background: rgba(0, 240, 255, 0.08);
+  color: var(--accent-cyan);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.88em;
+}
+.article-card pre {
+  background: #070b14;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  overflow-x: auto;
+  margin: 14px 0 20px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: #e2e8f0;
+}
+.info-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0 24px;
+  font-size: 0.9rem;
+}
+.info-table th, .info-table td {
+  padding: 10px 14px;
+  border: 1px solid var(--border-color);
+  text-align: left;
+}
+.info-table th {
+  background: #0f172a;
+  color: var(--accent-cyan);
+  font-weight: 700;
+}
+.info-table td {
+  color: var(--text-secondary);
+}
+.guides-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 22px;
+  margin-top: 24px;
+}
+.guide-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: var(--transition);
+  text-decoration: none;
+  color: inherit;
+}
+.guide-card:hover {
+  border-color: var(--border-glow);
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-glow);
+}
+.guide-tag {
+  display: inline-block;
+  width: fit-content;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-cyan);
+  background: rgba(0, 240, 255, 0.1);
+  border: 1px solid rgba(0, 240, 255, 0.25);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.guide-card h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+.guide-card p {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  flex: 1;
+}
+.guide-read-more {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent-cyan);
+  margin-top: 6px;
+}
+.callout-box {
+  background: rgba(0, 240, 255, 0.06);
+  border-left: 3px solid var(--accent-cyan);
+  padding: 16px 20px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  margin: 18px 0;
+  color: var(--text-secondary);
+  font-size: 0.93rem;
+}
 .proto-IPv6 { background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); }
 .proto-Ethernet { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.4); }
 

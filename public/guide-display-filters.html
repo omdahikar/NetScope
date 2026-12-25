@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Display Filter Syntax Reference &amp; Cheat Sheet | NetScope</title>
+  <meta name="description" content="Practical display filter cheat sheet for NetScope and Wireshark-style packet analysis: IP addresses, TCP/UDP ports, numeric comparisons, and boolean logic.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://netscope-web.web.app/guide-display-filters.html">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7804162911169489" crossorigin="anonymous"></script>
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="nav-brand">
+      <img src="assets/icon.png" alt="NetScope Logo" class="brand-logo-img">
+      <span>NetScope</span>
+      <span class="brand-pulse"></span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/#analyzer">Live Analyzer</a></li>
+      <li><a href="guides.html" style="color: var(--accent-cyan);">Guides</a></li>
+      <li><a href="about.html">About</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <a href="/#analyzer" class="btn btn-primary btn-sm">Launch Analyzer</a>
+    </div>
+  </header>
+
+  <main class="article-wrap">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Home</a> <span>/</span> <a href="guides.html">Guides</a> <span>/</span> <span>Display Filter Reference</span>
+    </nav>
+
+    <article class="article-card">
+      <h1>Display Filter Syntax Reference &amp; Cheat Sheet</h1>
+      <div class="article-meta">
+        <span>Category: Cheat Sheet</span>
+        <span>Reading Time: 5 min</span>
+        <span>Updated: December 2026</span>
+      </div>
+
+      <p>Even a few seconds of active packet capture can produce thousands of frames. Display filters let you hide irrelevant background noise immediately without discarding your underlying capture buffer — and in NetScope, your active display filter also scopes the <strong>Global GeoIP Map</strong> and exported <code>.pcap</code> / <code>.json</code> files.</p>
+
+      <h2>Quick Protocol Keywords</h2>
+      <p>Type any standalone protocol name to isolate matching traffic:</p>
+      <pre>tcp      # Matches TCP, HTTP, and TLS packets
+udp      # Matches UDP and DNS packets
+dns      # DNS queries and responses
+http     # Unencrypted HTTP requests and responses
+tls      # Encrypted TLS/HTTPS traffic
+arp      # Layer 2 Address Resolution Protocol
+icmp     # Ping / ICMP diagnostics
+ipv6     # IPv6 traffic</pre>
+
+      <h2>Field &amp; Operator Reference</h2>
+      <table class="info-table">
+        <thead>
+          <tr>
+            <th>Filter Example</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>ip.addr == 8.8.8.8</code></td><td>Matches packets where either source or destination IP equals <code>8.8.8.8</code>.</td></tr>
+          <tr><td><code>ip.src == 192.168.1.45</code></td><td>Matches outbound packets originating from <code>192.168.1.45</code>.</td></tr>
+          <tr><td><code>ip.dst != 127.0.0.1</code></td><td>Excludes loopback traffic destined for <code>127.0.0.1</code>.</td></tr>
+          <tr><td><code>port == 443</code></td><td>Matches TCP or UDP packets where source or destination port is 443.</td></tr>
+          <tr><td><code>tcp.dport &gt;= 1024</code></td><td>Numeric comparison matching ephemeral/high destination TCP ports.</td></tr>
+          <tr><td><code>length &gt; 500</code></td><td>Finds larger data-bearing frames above 500 bytes on the wire.</td></tr>
+          <tr><td><code>info contains example</code></td><td>Case-insensitive substring search inside decoded packet info.</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Combining Expressions with Boolean Logic</h2>
+      <p>Use <code>&amp;&amp;</code> / <code>and</code>, <code>||</code> / <code>or</code>, and negation (<code>!</code> / <code>not</code>) to build targeted forensic queries:</p>
+      <pre>tcp &amp;&amp; port == 443
+dns || http
+ip.src == 192.168.1.45 &amp;&amp; length &gt; 200
+!arp &amp;&amp; !icmp</pre>
+
+      <div class="callout-box">
+        <strong>Tip:</strong> In both the NetScope Web Analyzer and the Python desktop app (<code>netscope/core/filter.py</code>), numeric operators compare numbers mathematically rather than alphabetically, so <code>tcp.dport &gt; 80</code> correctly matches port <code>443</code>.
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer-wrap">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <img src="assets/icon.png" alt="NetScope" style="width: 28px; height: 28px; border-radius: 6px;">
+          <span style="font-size: 1.2rem; font-weight: 800;">NetScope</span>
+        </div>
+        <p>Enterprise Network Packet Forensics, Real-Time Capture, and Deep Traffic Intelligence.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/#analyzer">Web Packet Analyzer</a></li>
+          <li><a href="guides.html">Technical Guides</a></li>
+          <li><a href="/#download">Desktop Software</a></li>
+          <li><a href="/#pricing">Pricing Plans</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Company</h4>
+        <ul>
+          <li><a href="about.html">About NetScope</a></li>
+          <li><a href="contact.html">Contact Us</a></li>
+          <li><a href="sitemap.xml">Sitemap (XML)</a></li>
+          <li><a href="ads.txt">Ads.txt</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="privacy.html">Privacy Policy</a></li>
+          <li><a href="terms.html">Terms of Service</a></li>
+          <li><a href="robots.txt">Robots.txt</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div>&copy; 2026 NetScope Security Labs. All rights reserved.</div>
+      <div>Built for cybersecurity specialists &amp; network engineers worldwide.</div>
+    </div>
+  </footer>
+</body>
+</html>

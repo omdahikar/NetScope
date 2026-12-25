@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detecting Rogue LAN Devices with ARP Watch &amp; GeoIP Flows | NetScope</title>
+  <meta name="description" content="How to monitor local area networks with ARP scanning, MAC OUI vendor identification, unicast filtering, and accurate IPv4/IPv6 GeoIP flow mapping.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://netscope-web.web.app/guide-arp-geoip-security.html">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7804162911169489" crossorigin="anonymous"></script>
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="nav-brand">
+      <img src="assets/icon.png" alt="NetScope Logo" class="brand-logo-img">
+      <span>NetScope</span>
+      <span class="brand-pulse"></span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/#analyzer">Live Analyzer</a></li>
+      <li><a href="guides.html" style="color: var(--accent-cyan);">Guides</a></li>
+      <li><a href="about.html">About</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <a href="/#analyzer" class="btn btn-primary btn-sm">Launch Analyzer</a>
+    </div>
+  </header>
+
+  <main class="article-wrap">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Home</a> <span>/</span> <a href="guides.html">Guides</a> <span>/</span> <span>ARP Watch &amp; GeoIP Security</span>
+    </nav>
+
+    <article class="article-card">
+      <h1>Detecting Rogue LAN Devices with ARP Watch &amp; Mapping GeoIP Flows</h1>
+      <div class="article-meta">
+        <span>Category: Network Security</span>
+        <span>Reading Time: 6 min</span>
+        <span>Updated: December 2026</span>
+      </div>
+
+      <p>Effective network defense relies on knowing two things at all times: <strong>which physical devices are attached to your local subnet</strong>, and <strong>where external Internet traffic is flowing</strong>. Combining Layer 2 ARP inventory with Layer 3 GeoIP visualization gives small teams and lab engineers immediate visibility without deploying heavy enterprise appliances.</p>
+
+      <h2>How ARP Watch Identifies Unfamiliar Hosts</h2>
+      <p>On IPv4 Ethernet and Wi-Fi networks, the Address Resolution Protocol (ARP) maps IP addresses to hardware MAC addresses. Every network interface carries a 48-bit MAC address whose first 24 bits (the Organizationally Unique Identifier, or OUI) identify the hardware vendor (for example, Intel, Apple, Cisco, or AzureWave).</p>
+      <ul>
+        <li><strong>Filter out non-device addresses:</strong> Broadcast MACs (<code>ff:ff:ff:ff:ff:ff</code>), null MACs (<code>00:00:00:00:00:00</code>), multicast prefixes (<code>01:00:5e:</code>, <code>33:33:</code>), and unspecified IPs (<code>0.0.0.0</code>) should always be excluded so your inventory reflects genuine host devices only.</li>
+        <li><strong>Maintain a trusted baseline:</strong> Record authorized MAC addresses in <code>known_devices.json</code> so newly appearing devices immediately stand out as <code>New / Untrusted</code>.</li>
+        <li><strong>Watch for MAC/IP changes:</strong> If your default gateway's IP suddenly resolves to a different MAC address, investigate immediately for possible ARP spoofing or man-in-the-middle activity.</li>
+      </ul>
+
+      <h2>Mapping Source &amp; Destination IPs Accurately</h2>
+      <p>GeoIP mapping translates public IPv4 and IPv6 addresses into approximate city, country, and ISP/ASN metadata:</p>
+      <ul>
+        <li><strong>Use local databases for speed and privacy:</strong> The NetScope Capture Agent uses MaxMind's <code>GeoLite2-City.mmdb</code> locally on disk, resolving both IPv4 and IPv6 addresses with zero external API latency.</li>
+        <li><strong>Distinguish Sources, Destinations, and Bidirectional Flows:</strong> Filtering by <code>Sources Only</code> highlights inbound callers, <code>Destinations Only</code> reveals outbound targets, and <code>Both</code> displays full <code>Src IP &rarr; Dst IP</code> traffic arcs across the map.</li>
+        <li><strong>Understand GeoIP accuracy limits:</strong> Anycast CDNs (such as Cloudflare or Google Public DNS) and ISP gateways often geolocate to regional hubs or country centroids rather than exact street addresses. Always corroborate IP reputation with domain names, ports, and packet timing.</li>
+      </ul>
+
+      <div class="callout-box">
+        <strong>Try it in NetScope:</strong> Connect the local Capture Agent (<code>python server.py</code>), open the <strong>Network Device Manager</strong> tab, and click <strong>🔄 Rescan Subnet</strong> to run a real Layer 2 ARP sweep on your active <code>/24</code> network.
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer-wrap">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <img src="assets/icon.png" alt="NetScope" style="width: 28px; height: 28px; border-radius: 6px;">
+          <span style="font-size: 1.2rem; font-weight: 800;">NetScope</span>
+        </div>
+        <p>Enterprise Network Packet Forensics, Real-Time Capture, and Deep Traffic Intelligence.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/#analyzer">Web Packet Analyzer</a></li>
+          <li><a href="guides.html">Technical Guides</a></li>
+          <li><a href="/#download">Desktop Software</a></li>
+          <li><a href="/#pricing">Pricing Plans</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Company</h4>
+        <ul>
+          <li><a href="about.html">About NetScope</a></li>
+          <li><a href="contact.html">Contact Us</a></li>
+          <li><a href="sitemap.xml">Sitemap (XML)</a></li>
+          <li><a href="ads.txt">Ads.txt</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="privacy.html">Privacy Policy</a></li>
+          <li><a href="terms.html">Terms of Service</a></li>
+          <li><a href="robots.txt">Robots.txt</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div>&copy; 2026 NetScope Security Labs. All rights reserved.</div>
+      <div>Built for cybersecurity specialists &amp; network engineers worldwide.</div>
+    </div>
+  </footer>
+</body>
+</html>

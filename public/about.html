@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>About NetScope | Open-Source Network Packet Analyzer &amp; Forensics</title>
+  <meta name="description" content="Learn about NetScope, its mission to make real-time packet capture and protocol forensics accessible, and its local-first Scapy, PyQt6, and WebSocket architecture.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://netscope-web.web.app/about.html">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7804162911169489" crossorigin="anonymous"></script>
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="nav-brand">
+      <img src="assets/icon.png" alt="NetScope Logo" class="brand-logo-img">
+      <span>NetScope</span>
+      <span class="brand-pulse"></span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/#analyzer">Live Analyzer</a></li>
+      <li><a href="guides.html">Guides</a></li>
+      <li><a href="about.html" style="color: var(--accent-cyan);">About</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <a href="/#analyzer" class="btn btn-primary btn-sm">Launch Analyzer</a>
+    </div>
+  </header>
+
+  <main class="article-wrap">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Home</a> <span>/</span> <span>About NetScope</span>
+    </nav>
+
+    <article class="article-card">
+      <h1>About NetScope</h1>
+      <div class="article-meta">
+        <span>Project Lead: Om Dahikar</span>
+        <span>Stack: Python, Scapy, PyQt6, aiohttp, Leaflet</span>
+        <span>Open Source: GitHub</span>
+      </div>
+
+      <p><strong>NetScope</strong> was built to bridge the gap between low-level command-line packet capture utilities and modern, intuitive web visualization tools. Whether you are a cybersecurity student learning how TCP handshakes work, a system administrator debugging latency spikes, or an analyst reviewing a suspicious <code>.pcap</code> file, NetScope gives you clear visibility into every packet on the wire.</p>
+
+      <h2>Our Mission</h2>
+      <p>Network visibility should be fast, accurate, and privacy-respecting. Rather than forcing users to upload sensitive packet captures to remote cloud servers, NetScope uses a <strong>local-first architecture</strong>: you can inspect real binary captures right inside your browser, or run the lightweight local Capture Agent (<code>server.py</code>) to stream live hardware interface traffic directly into the web studio over loopback WebSockets.</p>
+
+      <h2>Core Architecture</h2>
+      <table class="info-table">
+        <thead>
+          <tr>
+            <th>Component</th>
+            <th>Technology</th>
+            <th>Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Packet Capture Engine</td>
+            <td>Python + Scapy 2.6 + Npcap / libpcap</td>
+            <td>Multi-threaded live NIC sniffing, ARP subnet discovery, and PCAP read/write</td>
+          </tr>
+          <tr>
+            <td>Real-Time Bridge</td>
+            <td>aiohttp HTTP &amp; WebSocket Server</td>
+            <td>Streams real decoded packets, hex frames, and interface telemetry to the browser</td>
+          </tr>
+          <tr>
+            <td>Desktop GUI</td>
+            <td>PyQt6 + pyqtgraph + Folium</td>
+            <td>Cross-platform native 3-pane packet analyzer, I/O graph, and GeoIP map</td>
+          </tr>
+          <tr>
+            <td>GeoIP Intelligence</td>
+            <td>MaxMind GeoLite2-City + OpenStreetMap</td>
+            <td>Maps real IPv4 &amp; IPv6 source/destination endpoints and traffic flows</td>
+          </tr>
+          <tr>
+            <td>Web Forensics Studio</td>
+            <td>HTML5, CSS3, Vanilla JS, Leaflet 1.9.4</td>
+            <td>Zero-install PCAP/PCAPNG viewer, display filter engine, and binary PCAP exporter</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>What You Can Do with NetScope</h2>
+      <ul>
+        <li>Capture live traffic from physical or virtual network interfaces using the local Python agent.</li>
+        <li>Inspect classic 3-pane views: packet summary table, collapsible protocol layer tree, and aligned hex/ASCII dumps.</li>
+        <li>Filter traffic with Wireshark-style expressions (e.g. <code>ip.addr == 8.8.8.8</code>, <code>port == 443</code>, <code>tcp &amp;&amp; length &gt; 200</code>).</li>
+        <li>Visualize source and destination IP addresses across an interactive dark-mode world map.</li>
+        <li>Track discovered LAN devices via unicast MAC addresses, IEEE OUI vendor lookup, and trust policies.</li>
+        <li>Reassemble bidirectional TCP/HTTP conversations with ASCII and Hex toggles.</li>
+        <li>Export filtered captures directly to standard <code>.pcap</code> or <code>.json</code> files.</li>
+      </ul>
+
+      <h2>Open Source &amp; Transparency</h2>
+      <p>NetScope is maintained openly on GitHub at <a href="https://github.com/omdahikar/NetScope" target="_blank" rel="noopener noreferrer">github.com/omdahikar/NetScope</a>. You can audit the source code, report bugs, contribute protocol decoders, or suggest new educational guides. Have feedback? Visit our <a href="contact.html">Contact page</a>.</p>
+    </article>
+  </main>
+
+  <footer class="footer-wrap">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <img src="assets/icon.png" alt="NetScope" style="width: 28px; height: 28px; border-radius: 6px;">
+          <span style="font-size: 1.2rem; font-weight: 800;">NetScope</span>
+        </div>
+        <p>Enterprise Network Packet Forensics, Real-Time Capture, and Deep Traffic Intelligence.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/#analyzer">Web Packet Analyzer</a></li>
+          <li><a href="guides.html">Technical Guides</a></li>
+          <li><a href="/#download">Desktop Software</a></li>
+          <li><a href="/#pricing">Pricing Plans</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Company</h4>
+        <ul>
+          <li><a href="about.html">About NetScope</a></li>
+          <li><a href="contact.html">Contact Us</a></li>
+          <li><a href="sitemap.xml">Sitemap (XML)</a></li>
+          <li><a href="ads.txt">Ads.txt</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="privacy.html">Privacy Policy</a></li>
+          <li><a href="terms.html">Terms of Service</a></li>
+          <li><a href="robots.txt">Robots.txt</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div>&copy; 2026 NetScope Security Labs. All rights reserved.</div>
+      <div>Built for cybersecurity specialists &amp; network engineers worldwide.</div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Understanding the TCP 3-Way Handshake in Packet Captures | NetScope</title>
+  <meta name="description" content="A practical walkthrough of TCP SYN, SYN-ACK, ACK, FIN, and RST packets, sequence numbers, and troubleshooting failed connections in NetScope.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://netscope-web.web.app/guide-tcp-handshake.html">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7804162911169489" crossorigin="anonymous"></script>
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="nav-brand">
+      <img src="assets/icon.png" alt="NetScope Logo" class="brand-logo-img">
+      <span>NetScope</span>
+      <span class="brand-pulse"></span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/#analyzer">Live Analyzer</a></li>
+      <li><a href="guides.html" style="color: var(--accent-cyan);">Guides</a></li>
+      <li><a href="about.html">About</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <a href="/#analyzer" class="btn btn-primary btn-sm">Launch Analyzer</a>
+    </div>
+  </header>
+
+  <main class="article-wrap">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Home</a> <span>/</span> <a href="guides.html">Guides</a> <span>/</span> <span>TCP 3-Way Handshake</span>
+    </nav>
+
+    <article class="article-card">
+      <h1>Understanding the TCP 3-Way Handshake &amp; Teardown in Packet Captures</h1>
+      <div class="article-meta">
+        <span>Category: Protocol Fundamentals</span>
+        <span>Reading Time: 6 min</span>
+        <span>Updated: December 2026</span>
+      </div>
+
+      <p>Transmission Control Protocol (TCP) underpins the vast majority of reliable web, API, SSH, and database traffic on the Internet. Before a client and server exchange a single byte of HTTP or TLS payload, they negotiate sequence numbers and receive windows using the <strong>TCP 3-way handshake</strong>. Reading these control flags in a packet capture is one of the fastest ways to diagnose connectivity failures, firewalls, and latency.</p>
+
+      <h2>The Three Handshake Steps</h2>
+      <p>When you open a capture in NetScope and filter by <code>tcp</code>, a healthy connection begins with three frames between the ephemeral client port and the server's listening port (for example, <code>443</code> for HTTPS or <code>22</code> for SSH):</p>
+      <pre>No.  Source           Destination      Proto  Info
+1    192.168.1.45     151.101.1.69     TCP    51242 -> 443 [S]   Seq=0 Win=65535 MSS=1460
+2    151.101.1.69     192.168.1.45     TCP    443 -> 51242 [SA]  Seq=0 Ack=1 Win=65535
+3    192.168.1.45     151.101.1.69     TCP    51242 -> 443 [A]   Seq=1 Ack=1 Win=65535</pre>
+
+      <ol>
+        <li><strong>SYN (<code>[S]</code>):</strong> The client initiates the connection by sending a packet with the SYN flag set and a random Initial Sequence Number (ISN). It also advertises options like Maximum Segment Size (MSS).</li>
+        <li><strong>SYN-ACK (<code>[SA]</code>):</strong> If the destination port is open and reachable, the server responds with both SYN and ACK set, acknowledging the client's ISN (<code>Ack = client_ISN + 1</code>) and announcing its own sequence number.</li>
+        <li><strong>ACK (<code>[A]</code>):</strong> The client acknowledges the server's sequence number. At this point, the connection state is <code>ESTABLISHED</code> and application data (such as TLS ClientHello or HTTP GET) can flow.</li>
+      </ol>
+
+      <h2>Common TCP Flag Reference</h2>
+      <table class="info-table">
+        <thead>
+          <tr>
+            <th>Flag</th>
+            <th>Short Code</th>
+            <th>Meaning in Packet Captures</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>SYN</code></td><td><code>S</code></td><td>Synchronize sequence numbers; starts a new TCP connection.</td></tr>
+          <tr><td><code>ACK</code></td><td><code>A</code></td><td>Acknowledges received bytes up to <code>Ack - 1</code>.</td></tr>
+          <tr><td><code>PSH</code></td><td><code>P</code></td><td>Push buffered payload immediately to the receiving application.</td></tr>
+          <tr><td><code>FIN</code></td><td><code>F</code></td><td>Graceful half-close; sender has finished transmitting data.</td></tr>
+          <tr><td><code>RST</code></td><td><code>R</code></td><td>Abrupt reset; often indicates a closed port or firewall rejection.</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Diagnosing Real-World Failures</h2>
+      <ul>
+        <li><strong>Repeated <code>SYN</code> with no reply:</strong> A firewall is silently dropping packets, the host is offline, or routing to the destination IP is broken.</li>
+        <li><strong>Immediate <code>RST, ACK</code>:</strong> The remote host is reachable, but no service is listening on that destination port (or an active security appliance reset the session).</li>
+        <li><strong>High RTT between <code>SYN</code> and <code>SYN-ACK</code>:</strong> Because the handshake occurs before any server processing, the time gap gives an accurate baseline of pure network round-trip latency.</li>
+        <li><strong>Excessive <code>FIN</code> vs. <code>RST</code>:</strong> Applications that close connections cleanly finish with a four-way <code>FIN/ACK</code> teardown. Frequent resets may point to crashed processes or idle load-balancer timeouts.</li>
+      </ul>
+
+      <div class="callout-box">
+        <strong>Try it in NetScope:</strong> Select any TCP or HTTP packet in the <a href="/#analyzer">Live Analyzer</a> and click <strong>Follow TCP Stream</strong> to inspect the full bidirectional conversation in both ASCII and Hex Dump views.
+      </div>
+
+      <h2>Related Guides</h2>
+      <ul>
+        <li><a href="guide-display-filters.html">Display Filter Syntax Reference for NetScope &amp; Packet Analyzers</a></li>
+        <li><a href="guide-pcap-analysis.html">Complete Guide to Reading PCAP &amp; PCAPNG Files</a></li>
+      </ul>
+    </article>
+  </main>
+
+  <footer class="footer-wrap">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <img src="assets/icon.png" alt="NetScope" style="width: 28px; height: 28px; border-radius: 6px;">
+          <span style="font-size: 1.2rem; font-weight: 800;">NetScope</span>
+        </div>
+        <p>Enterprise Network Packet Forensics, Real-Time Capture, and Deep Traffic Intelligence.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/#analyzer">Web Packet Analyzer</a></li>
+          <li><a href="guides.html">Technical Guides</a></li>
+          <li><a href="/#download">Desktop Software</a></li>
+          <li><a href="/#pricing">Pricing Plans</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Company</h4>
+        <ul>
+          <li><a href="about.html">About NetScope</a></li>
+          <li><a href="contact.html">Contact Us</a></li>
+          <li><a href="sitemap.xml">Sitemap (XML)</a></li>
+          <li><a href="ads.txt">Ads.txt</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="privacy.html">Privacy Policy</a></li>
+          <li><a href="terms.html">Terms of Service</a></li>
+          <li><a href="robots.txt">Robots.txt</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div>&copy; 2026 NetScope Security Labs. All rights reserved.</div>
+      <div>Built for cybersecurity specialists &amp; network engineers worldwide.</div>
+    </div>
+  </footer>
+</body>
+</html>
