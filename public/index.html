@@ -116,7 +116,7 @@
   }
   </script>
 </head>
-<body>
+<body id="top">
 
   <!-- Top Announcement Bar / Google Ad Partner Slot -->
   <div class="ad-top-banner">
@@ -127,7 +127,7 @@
 
   <!-- Navigation Bar -->
   <header class="navbar">
-    <a href="#" class="nav-brand">
+    <a href="#top" class="nav-brand">
       <img src="assets/icon.png" alt="NetScope Logo" class="brand-logo-img">
       <span>NetScope</span>
       <span class="brand-pulse"></span>
@@ -306,7 +306,7 @@
               <input type="file" id="pcapFileInput" accept=".pcap,.pcapng,.cap,.json" style="display: none;">
             </label>
 
-            <button id="btnExportPcap" class="btn btn-outline btn-sm" style="display: none;">📦 Save .PCAP</button>
+            <button id="btnExportPcap" class="btn btn-outline btn-sm">📦 Save .PCAP</button>
             <button id="btnExportData" class="btn btn-outline btn-sm">💾 Export JSON</button>
           </div>
 
@@ -851,12 +851,12 @@
       </div>
 
       <div class="footer-col">
-        <h4>Legal & Security</h4>
+        <h4>Legal &amp; Security</h4>
         <ul>
-          <li><a href="#">Privacy Policy</a></li>
-          <li><a href="#">Terms of Service</a></li>
-          <li><a href="#">Security Disclosure</a></li>
-          <li><a href="#">GDPR & SOC2</a></li>
+          <li><a href="#legal-privacy" class="footer-legal-link" data-legal="privacy">Privacy Policy</a></li>
+          <li><a href="#legal-terms" class="footer-legal-link" data-legal="terms">Terms of Service</a></li>
+          <li><a href="#legal-security" class="footer-legal-link" data-legal="security">Security Disclosure</a></li>
+          <li><a href="#legal-compliance" class="footer-legal-link" data-legal="compliance">GDPR &amp; SOC2</a></li>
         </ul>
       </div>
     </div>
@@ -866,6 +866,19 @@
       <div>Designed for Cybersecurity Specialists & Network Engineers worldwide.</div>
     </div>
   </footer>
+
+  <!-- Legal & Security Information Modal -->
+  <div id="legalModal" class="modal-backdrop">
+    <div class="modal-window" style="max-width: 620px;">
+      <div class="modal-header">
+        <h3 id="legalModalTitle" style="font-size: 1.15rem; font-weight: 700;">Information</h3>
+        <button id="closeLegalModal" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="legalModalBody" style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.65;"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- Firebase Compat Scripts (v10) -->
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>

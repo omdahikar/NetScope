@@ -118,7 +118,7 @@ class NetScopeAuth {
     // Pricing plan action buttons
     document.querySelectorAll(".btn-plan-select").forEach(btn => {
       btn.addEventListener("click", (e) => {
-        const plan = e.target.getAttribute("data-plan") || "Pro";
+        const plan = e.currentTarget.getAttribute("data-plan") || "Pro";
         this.selectPlan(plan);
       });
     });

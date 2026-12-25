@@ -2,7 +2,9 @@ import asyncio
 import unittest
 from scapy.all import Ether, IP, TCP
 from netscope.web_server import create_app, _serialize_packet
+from netscope.core.device_manager import DeviceManager
 from netscope.core.parser import parse_packet
+from scapy.all import ARP
 
 
 class TestWebServer(unittest.TestCase):
@@ -22,7 +24,7 @@ class TestWebServer(unittest.TestCase):
         self.assertIsNone(serialized["srcGeo"])  # Private LAN IP
         self.assertIsNotNone(serialized["dstGeo"])  # Real GeoLite2 lookup
         self.assertEqual(serialized["dstGeo"]["country"], "United States")
-        self.assertEqual(serialized["rawBytes"], list(bytes(pkt)))
+        self.assertEqual(bytes.fromhex(serialized["rawHex"]), bytes(pkt))
 
     def test_app_creation_and_interfaces(self):
         loop = asyncio.new_event_loop()
@@ -34,6 +36,18 @@ class TestWebServer(unittest.TestCase):
             self.assertGreater(len(ifaces), 0)
         finally:
             loop.close()
+
+    def test_device_manager_ignores_broadcast_and_unspecified(self):
+        dm = DeviceManager()
+        arp_pkt = Ether(src="a4:83:e7:12:34:56", dst="ff:ff:ff:ff:ff:ff") / \
+                  ARP(op=1, hwsrc="a4:83:e7:12:34:56", psrc="192.168.1.45", pdst="192.168.1.1")
+        dm.process_packet(arp_pkt)
+        zero_pkt = Ether(src="00:00:00:00:00:00", dst="ff:ff:ff:ff:ff:ff") / \
+                   IP(src="0.0.0.0", dst="255.255.255.255") / TCP(sport=68, dport=67)
+        dm.process_packet(zero_pkt)
+        self.assertIn("a4:83:e7:12:34:56", dm.session_devices)
+        self.assertNotIn("ff:ff:ff:ff:ff:ff", dm.session_devices)
+        self.assertNotIn("00:00:00:00:00:00", dm.session_devices)
 
 
 if __name__ == "__main__":

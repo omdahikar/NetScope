@@ -87,7 +87,7 @@ def _serialize_packet(pkt_id: int, raw_pkt, parsed: dict, geo_cache: dict) -> di
             } if loc else None
         return geo_cache[ip_val]
 
-    raw_bytes = list(bytes(raw_pkt)[:512])
+    raw_hex = bytes(raw_pkt)[:2048].hex()
     pkt_epoch = float(getattr(raw_pkt, "time", time.time()))
 
     return {
@@ -106,7 +106,7 @@ def _serialize_packet(pkt_id: int, raw_pkt, parsed: dict, geo_cache: dict) -> di
         "info": summary.get("info", ""),
         "layers": parsed.get("layers", []),
         "payloadText": payload_text,
-        "rawBytes": raw_bytes,
+        "rawHex": raw_hex,
         "srcGeo": resolve_geo(src_ip),
         "dstGeo": resolve_geo(dst_ip),
     }
@@ -295,10 +295,11 @@ class CaptureEngineState:
                     pkt_obj = _serialize_packet(self.packet_counter, raw_pkt, parsed, self.geo_cache)
                     self.raw_packets.append(raw_pkt)
                     self.serialized_packets.append(pkt_obj)
-                    self.pending_batch.append(pkt_obj)
+                    if len(self.pending_batch) < 100:
+                        self.pending_batch.append(pkt_obj)
 
                 now = time.time()
-                if len(self.pending_batch) >= 25 or (now - last_flush) >= 0.25:
+                if (now - last_flush) >= 0.25:
                     self._flush_batch()
                     last_flush = now
 
@@ -429,6 +430,7 @@ def cors_middleware_factory():
         resp.headers["Access-Control-Allow-Origin"] = "*"
         resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
         resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        resp.headers["Access-Control-Allow-Private-Network"] = "true"
         return resp
     return cors_middleware
 
@@ -541,7 +543,7 @@ def create_app(loop: asyncio.AbstractEventLoop | None = None) -> web.Application
         })
 
     async def handle_ws(request):
-        ws = web.WebSocketResponse(heartbeat=20.0)
+        ws = web.WebSocketResponse(heartbeat=30.0, max_msg_size=0)
         await ws.prepare(request)
         state.clients.add(ws)
 
@@ -549,7 +551,7 @@ def create_app(loop: asyncio.AbstractEventLoop | None = None) -> web.Application
             **state.get_status_payload(),
             "type": "hello",
             "interfaces": state.get_interfaces(),
-            "packets": list(state.serialized_packets),
+            "packets": list(state.serialized_packets)[-250:],
         }
         await ws.send_str(json.dumps(hello_payload))
 

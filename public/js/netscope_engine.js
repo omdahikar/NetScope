@@ -44,6 +44,11 @@ class NetScopeEngine {
     this.streamViewMode = "ascii";
     this.streamClientIp = "";
 
+    // UI Render Throttling
+    this._renderTimer = null;
+    this._pendingInitialFit = false;
+    this._lastMapUpdate = 0;
+
     this.init();
   }
 
@@ -137,8 +142,24 @@ class NetScopeEngine {
     });
     document.getElementById("btnStreamAscii")?.addEventListener("click", () => this.setStreamViewMode("ascii"));
     document.getElementById("btnStreamHex")?.addEventListener("click", () => this.setStreamViewMode("hex"));
+
+    // Legal & Security Footer Modal
+    document.querySelectorAll(".footer-legal-link").forEach(link => {
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.openLegalModal(link.getAttribute("data-legal"));
+      });
+    });
+    document.getElementById("closeLegalModal")?.addEventListener("click", () => this.closeLegalModal());
+    document.getElementById("legalModal")?.addEventListener("click", (e) => {
+      if (e.target.id === "legalModal") this.closeLegalModal();
+    });
+
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") this.closeFollowStreamModal();
+      if (e.key === "Escape") {
+        this.closeFollowStreamModal();
+        this.closeLegalModal();
+      }
     });
 
     // GeoIP Map Controls
@@ -226,7 +247,6 @@ class NetScopeEngine {
 
   updateAgentStatusUI(connected) {
     const badge = document.getElementById("agentStatusBadge");
-    const btnPcap = document.getElementById("btnExportPcap");
     if (badge) {
       if (connected) {
         badge.className = "agent-badge agent-online";
@@ -235,9 +255,6 @@ class NetScopeEngine {
         badge.className = "agent-badge agent-offline";
         badge.innerHTML = `● Agent Offline`;
       }
-    }
-    if (btnPcap) {
-      btnPcap.style.display = connected ? "inline-flex" : "none";
     }
   }
 
@@ -269,13 +286,16 @@ class NetScopeEngine {
       if (Array.isArray(msg.devices)) {
         this.devices = msg.devices;
       }
-      this.refreshAllViews(false);
+      this.scheduleRefresh(false);
     } else if (msg.type === "status") {
       this.isCapturing = Boolean(msg.isCapturing);
       this.updateCaptureButtonsUI();
       if (Array.isArray(msg.devices)) {
         this.devices = msg.devices;
         this.renderDeviceManager();
+      }
+      if (!this.isCapturing) {
+        this.flushScheduledRefresh();
       }
     } else if (msg.type === "devices") {
       if (Array.isArray(msg.devices)) {
@@ -403,12 +423,13 @@ class NetScopeEngine {
       info: data.info || "",
       layers: Array.isArray(data.layers) ? data.layers : null,
       payloadText: data.payloadText || null,
-      rawBytes: Array.isArray(data.rawBytes) ? data.rawBytes : []
+      rawHex: typeof data.rawHex === "string" ? data.rawHex : null,
+      rawBytes: Array.isArray(data.rawBytes) ? data.rawBytes : null
     };
 
     this.packets.push(pkt);
-    if (this.packets.length > 5000) {
-      this.packets.shift();
+    if (this.packets.length > 2500) {
+      this.packets = this.packets.slice(-2000);
     }
 
     if (this.protocolCounts[pkt.proto] !== undefined) {
@@ -433,24 +454,82 @@ class NetScopeEngine {
     }
   }
 
-  refreshAllViews(isInitialLoad) {
-    this.applyFilter();
-    this.updateStatsCounters();
-    this.rebuildTelemetryBuckets();
-    this.renderDeviceManager();
-
-    if (document.getElementById("tab-graphs")?.classList.contains("active")) {
-      this.renderTelemetryGraphs();
+  getPacketBytes(pkt) {
+    if (!pkt) return [];
+    if (Array.isArray(pkt.rawBytes) && pkt.rawBytes.length > 0) return pkt.rawBytes;
+    if (typeof pkt.rawHex === "string" && pkt.rawHex.length >= 2) {
+      const arr = [];
+      for (let i = 0; i + 1 < pkt.rawHex.length; i += 2) {
+        arr.push(parseInt(pkt.rawHex.slice(i, i + 2), 16));
+      }
+      pkt.rawBytes = arr;
+      return arr;
     }
+    return [];
+  }
+
+  scheduleRefresh(isInitialLoad) {
+    if (isInitialLoad) this._pendingInitialFit = true;
+    this.updateStatsCounters();
+    if (this._renderTimer) return;
+    this._renderTimer = setTimeout(() => {
+      this._renderTimer = null;
+      const fit = this._pendingInitialFit;
+      this._pendingInitialFit = false;
+      this.refreshAllViews(fit);
+    }, 300);
+  }
+
+  flushScheduledRefresh() {
+    if (this._renderTimer) {
+      clearTimeout(this._renderTimer);
+      this._renderTimer = null;
+    }
+    const fit = this._pendingInitialFit;
+    this._pendingInitialFit = false;
+    this.refreshAllViews(fit);
+  }
+
+  refreshAllViews(isInitialLoad) {
+    if (!this.currentFilter) {
+      this.filteredPackets = this.packets;
+    } else {
+      const expr = this.currentFilter.trim();
+      this.filteredPackets = this.packets.filter(p => this.matchesDisplayFilter(p, expr));
+    }
+
+    this.updateStatsCounters();
+
+    const packetsTabActive = document.getElementById("tab-packets")?.classList.contains("active");
+    if (packetsTabActive || !this.isCapturing) {
+      this.renderPacketTable();
+    }
+
+    const graphsTabActive = document.getElementById("tab-graphs")?.classList.contains("active");
+    if (graphsTabActive || !this.isCapturing) {
+      this.rebuildTelemetryBuckets();
+      if (graphsTabActive) this.renderTelemetryGraphs();
+    }
+
+    const badge = document.getElementById("devicesTabBadge");
+    if (badge) badge.innerText = `${this.devices.length} Detected`;
+    if (document.getElementById("tab-devices")?.classList.contains("active") || !this.isCapturing) {
+      this.renderDeviceManager();
+    }
+
     if (this.leafletMap && document.getElementById("tab-geoip")?.classList.contains("active")) {
-      this.updateGeoIPMap(isInitialLoad);
+      const now = Date.now();
+      if (!this.isCapturing || isInitialLoad || (now - this._lastMapUpdate) > 1500) {
+        this._lastMapUpdate = now;
+        this.updateGeoIPMap(isInitialLoad);
+      }
     }
 
     if (!this.selectedPacketId && this.packets.length > 0) {
       this.selectPacket(this.packets[0].id);
     }
 
-    if (this.isCapturing) {
+    if (this.isCapturing && packetsTabActive) {
       const tableContainer = document.querySelector(".pane-top-packets");
       if (tableContainer) {
         tableContainer.scrollTop = tableContainer.scrollHeight;
@@ -644,8 +723,8 @@ class NetScopeEngine {
       return;
     }
 
-    // Render latest 500 matching rows for smooth DOM performance
-    const slice = this.filteredPackets.slice(-500);
+    // Render latest 120 matching rows for zero-lag DOM responsiveness
+    const slice = this.filteredPackets.slice(-120);
     tbody.innerHTML = slice.map(p => {
       const isSelected = p.id === this.selectedPacketId ? "selected" : "";
       return `
@@ -793,7 +872,7 @@ class NetScopeEngine {
     const container = document.getElementById("packetHexDump");
     if (!container) return;
 
-    const bytes = packet.rawBytes || [];
+    const bytes = this.getPacketBytes(packet);
     if (bytes.length === 0) {
       container.innerHTML = `<div class="text-muted" style="padding: 16px;">No raw byte payload present in this record.</div>`;
       return;
@@ -1298,14 +1377,22 @@ class NetScopeEngine {
   // =========================================================
   // DEVICE MANAGER (REAL LAN ARP / TRAFFIC DISCOVERY)
   // =========================================================
+  isValidUnicastMac(mac) {
+    if (!mac) return false;
+    const m = mac.toLowerCase().trim();
+    if (m === "ff:ff:ff:ff:ff:ff" || m === "00:00:00:00:00:00") return false;
+    if (m.startsWith("01:00:5e:") || m.startsWith("33:33:") || m.startsWith("01:80:c2:")) return false;
+    return true;
+  }
+
   trackDeviceFromPacket(pkt) {
     const endpoints = [
       { ip: pkt.src, mac: pkt.srcMac },
       { ip: pkt.dst, mac: pkt.dstMac }
     ];
     for (const ep of endpoints) {
-      if (!ep.ip || !this.isPrivateIP(ep.ip) || ep.ip === "127.0.0.1" || ep.ip.endsWith(".255") || ep.ip === "N/A") continue;
-      if (!ep.mac || ep.mac === "ff:ff:ff:ff:ff:ff") continue;
+      if (!ep.ip || !this.isPrivateIP(ep.ip) || ep.ip === "127.0.0.1" || ep.ip === "0.0.0.0" || ep.ip.endsWith(".255") || ep.ip === "N/A") continue;
+      if (!this.isValidUnicastMac(ep.mac)) continue;
 
       let existing = this.devices.find(d => d.mac === ep.mac);
       if (existing) {
@@ -1461,7 +1548,7 @@ class NetScopeEngine {
 
       let body = "";
       if (this.streamViewMode === "hex") {
-        const bytes = pkt.rawBytes || [];
+        const bytes = this.getPacketBytes(pkt);
         const lines = [];
         for (let i = 0; i < bytes.length; i += 16) {
           const slice = bytes.slice(i, i + 16);
@@ -1638,7 +1725,12 @@ class NetScopeEngine {
     let srcMac = "";
     let dstMac = "";
 
-    if (linkType === 1) {
+    if (linkType === 0) {
+      if (bytes.length < 4) return null;
+      const af = bytes[0] | (bytes[1] << 8) | (bytes[2] << 16) | (bytes[3] << 24);
+      etherType = af === 2 ? 0x0800 : 0x86dd;
+      ipOffset = 4;
+    } else if (linkType === 1) {
       if (bytes.length < 14) return null;
       dstMac = Array.from(bytes.slice(0, 6)).map(b => b.toString(16).padStart(2, "0")).join(":");
       srcMac = Array.from(bytes.slice(6, 12)).map(b => b.toString(16).padStart(2, "0")).join(":");
@@ -1785,18 +1877,107 @@ class NetScopeEngine {
   }
 
   // =========================================================
-  // EXPORT REAL .PCAP & JSON
+  // EXPORT REAL .PCAP & JSON (100% CLIENT-SAFE BLOB DOWNLOAD)
   // =========================================================
+  buildBinaryPcap(packets) {
+    const validPackets = packets
+      .map(p => ({ pkt: p, bytes: this.getPacketBytes(p) }))
+      .filter(item => item.bytes.length > 0);
+    if (validPackets.length === 0) {
+      throw new Error("No raw packet byte frames available to write into .pcap.");
+    }
+
+    const totalDataBytes = validPackets.reduce((acc, item) => acc + 16 + item.bytes.length, 0);
+    const buffer = new ArrayBuffer(24 + totalDataBytes);
+    const view = new DataView(buffer);
+    const out = new Uint8Array(buffer);
+
+    // Classic libpcap global header (little-endian, microsecond, Ethernet linktype 1)
+    view.setUint32(0, 0xa1b2c3d4, true);
+    view.setUint16(4, 2, true);
+    view.setUint16(6, 4, true);
+    view.setInt32(8, 0, true);
+    view.setUint32(12, 0, true);
+    view.setUint32(16, 65535, true);
+    view.setUint32(20, 1, true);
+
+    let offset = 24;
+    for (const { pkt, bytes } of validPackets) {
+      const epochNum = Number(pkt.epoch) || (Date.now() / 1000);
+      const tsSec = Math.floor(epochNum);
+      const tsUsec = Math.floor((epochNum - tsSec) * 1e6);
+      const inclLen = bytes.length;
+      const origLen = Math.max(pkt.len || inclLen, inclLen);
+
+      view.setUint32(offset, tsSec, true);
+      view.setUint32(offset + 4, tsUsec, true);
+      view.setUint32(offset + 8, inclLen, true);
+      view.setUint32(offset + 12, origLen, true);
+      offset += 16;
+
+      out.set(bytes, offset);
+      offset += inclLen;
+    }
+
+    return new Blob([buffer], { type: "application/vnd.tcpdump.pcap" });
+  }
+
   exportPcap() {
-    if (!this.agentConnected) {
-      this.showToast("Connect Capture Agent to export raw .pcap captures.");
+    const toExport = this.filteredPackets.length > 0 ? this.filteredPackets : this.packets;
+    if (toExport.length === 0) {
+      this.showToast("No packets to save. Capture live traffic or upload a capture file first.");
       return;
     }
-    if (this.packets.length === 0) {
-      this.showToast("No packets captured yet.");
-      return;
+
+    try {
+      const blob = this.buildBinaryPcap(toExport);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `NetScope-Capture-${Date.now()}.pcap`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      this.showToast(`Saved ${toExport.length} real packets as .PCAP`);
+    } catch (err) {
+      this.showToast(`Save .PCAP error: ${err.message}`);
     }
-    window.location.href = `${this.getAgentHttpBase()}/api/export/pcap`;
+  }
+
+  openLegalModal(topic) {
+    const modal = document.getElementById("legalModal");
+    const titleEl = document.getElementById("legalModalTitle");
+    const bodyEl = document.getElementById("legalModalBody");
+    if (!modal || !titleEl || !bodyEl) return;
+
+    const docs = {
+      privacy: {
+        title: "Privacy Policy",
+        html: `<p><strong>Local-First Packet Processing:</strong> All live packet sniffing runs locally via your NetScope Capture Agent (<code>server.py</code>) and browser memory. Raw network payloads and PCAP captures are never uploaded to third-party servers.</p><p style="margin-top:10px;"><strong>Optional External Lookups:</strong> When analyzing uploaded PCAPs offline from the local MaxMind GeoLite2 database, public IP addresses may be queried against <code>ipwho.is</code> for geolocation. Private LAN IPs are never transmitted.</p><p style="margin-top:10px;"><strong>Authentication:</strong> Google and Email accounts are managed securely via Firebase Authentication.</p>`
+      },
+      terms: {
+        title: "Terms of Service",
+        html: `<p><strong>Authorized Use Only:</strong> NetScope is engineered for network diagnostics, educational forensics, and authorized security auditing. You must only capture or inspect traffic on networks you own or have explicit written authorization to monitor.</p><p style="margin-top:10px;"><strong>Licenses:</strong> Community Free is free for personal and educational use. Commercial SOC deployments require a valid Pro or Enterprise license.</p>`
+      },
+      security: {
+        title: "Security Disclosure",
+        html: `<p><strong>Responsible Disclosure:</strong> NetScope Security Labs treats security vulnerabilities with top priority. The Capture Agent binds strictly to loopback interfaces (<code>127.0.0.1</code> / <code>::1</code>) by default to prevent unauthorized remote packet access.</p><p style="margin-top:10px;">Report any discovered issues via our GitHub repository security tab at <code>github.com/omdahikar/NetScope</code>.</p>`
+      },
+      compliance: {
+        title: "GDPR & SOC2 Readiness",
+        html: `<p><strong>Data Minimization:</strong> Because NetScope processes packet captures locally on-premise and stores zero raw PCAP buffers in cloud databases, organizations retain full data sovereignty under GDPR Article 25 and SOC2 confidentiality principles.</p><p style="margin-top:10px;"><strong>Audit Controls:</strong> Export filtered captures directly to standard <code>.pcap</code> or <code>.json</code> formats for compliance archiving.</p>`
+      }
+    };
+
+    const doc = docs[topic] || docs.privacy;
+    titleEl.innerText = doc.title;
+    bodyEl.innerHTML = doc.html;
+    modal.classList.add("active");
+  }
+
+  closeLegalModal() {
+    document.getElementById("legalModal")?.classList.remove("active");
   }
 
   exportPackets() {

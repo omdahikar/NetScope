@@ -31,10 +31,23 @@ class DeviceManager(QObject):
         with open(self.known_devices_file, 'w') as f:
             json.dump(list(self.known_macs), f, indent=4)
 
+    def _is_valid_unicast_mac(self, mac: str) -> bool:
+        if not mac:
+            return False
+        m = mac.lower().strip()
+        if m in ("ff:ff:ff:ff:ff:ff", "00:00:00:00:00:00"):
+            return False
+        if m.startswith(("01:00:5e:", "33:33:", "01:80:c2:")):
+            return False
+        return True
+
     def _handle_device(self, mac, ip):
         """Internal logic to process a discovered device."""
+        if not self._is_valid_unicast_mac(mac):
+            return
         try:
-            if not ipaddress.ip_address(ip).is_private:
+            ip_obj = ipaddress.ip_address(ip)
+            if not ip_obj.is_private or ip_obj.is_unspecified or ip_obj.is_loopback or ip_obj.is_multicast:
                 return
         except ValueError:
             return
